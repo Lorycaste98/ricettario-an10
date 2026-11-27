@@ -103,8 +103,10 @@ export function Modal({ open, onClose, title, children, size = "md", bodyClassNa
       )}
       {/* `flex-auto`, NON `flex-1`: il dialog ha altezza automatica (solo maxHeight) e con
           `flex-basis: 0%` + overflow Safari/iPad collassa il corpo a 0 (si vedeva solo il titolo).
-          Base = contenuto; `min-h-0` lo lascia restringere e scorrere quando tocca maxHeight. */}
-      <div className={`min-h-0 flex-auto overflow-y-auto overscroll-contain p-5 sm:p-6 ${bodyClassName}`}>{children}</div>
+          Base = contenuto; `min-h-0` lo lascia restringere e scorrere quando tocca maxHeight.
+          `relative`: gli elementi `absolute` dentro (es. la casella nascosta dello Switch) senza un
+          antenato posizionato si misuravano sul dialog, lo allungavano e comparivano due barre di scorrimento. */}
+      <div className={`relative min-h-0 flex-auto overflow-y-auto overscroll-contain p-5 sm:p-6 ${bodyClassName}`}>{children}</div>
       {footer && (
         <div
           className="flex shrink-0 gap-2 border-t border-blu-150 px-5 pt-3 sm:px-6"
