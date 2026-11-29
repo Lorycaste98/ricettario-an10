@@ -379,6 +379,8 @@ export interface NextMenu {
   shoppingKeys: string[] | null;
   /** Id delle ricette con passi (per «ricette pronte» della modalità cucina) */
   recipeIds: number[];
+  /** Token del link recensioni (solo admin: «Link voti» della scheda) */
+  reviewToken: string | null;
 }
 
 /**
@@ -397,6 +399,7 @@ export async function getNextMenu(isAdmin: boolean): Promise<NextMenu | null> {
       servingTime: true,
       people: true,
       published: true,
+      reviewToken: isAdmin,
       _count: { select: { recipeReviews: true } },
       extraItems: isAdmin ? { select: { id: true } } : false,
       recipes: {
@@ -454,5 +457,6 @@ export async function getNextMenu(isAdmin: boolean): Promise<NextMenu | null> {
       }),
     shoppingKeys,
     recipeIds: menu.recipes.filter((mr) => !mr.recipe.quick).map((mr) => mr.recipe.id),
+    reviewToken: isAdmin ? (menu.reviewToken ?? null) : null,
   };
 }

@@ -24,11 +24,11 @@ type Filter = "all" | "ready" | "hidden";
 
 const cooksLabel = (n: number) => (n === 0 ? "mai cucinata" : n === 1 ? "1 cottura" : `${n} cotture`);
 
-export default function RicetteGestioneClient({ initialRecipes }: { initialRecipes: RecipeItem[] }) {
+export default function RicetteGestioneClient({ initialRecipes, initialFilter = "all" }: { initialRecipes: RecipeItem[]; initialFilter?: Filter }) {
   const router = useRouter();
   const [recipes, setRecipes] = useState<RecipeItem[]>(initialRecipes);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>(initialFilter);
   const [busyId, setBusyId] = useState<number | null>(null);
 
   const q = normalizeSearchText(query);

@@ -18,8 +18,10 @@ interface Props {
    * `sheet` = foglio dal basso (filtri della libreria su contenitore stretto): attaccato al bordo
    * in basso, angoli tondi solo in alto, maniglia, sale con una transizione (`@starting-style`,
    * niente con «riduci movimento»), fondo sopra l'indicatore home (safe-area).
+   * `drawer` = foglio dal basso sotto i 700px di schermo, **pannello a destra** da lì in su (stesso
+   * punto di rottura della navigazione): il menù «Altro» dell'hub `/admin`.
    */
-  variant?: "dialog" | "sheet";
+  variant?: "dialog" | "sheet" | "drawer";
 }
 
 const SIZE_PX = { sm: 360, md: 560, lg: 720, xl: 900 } as const;
@@ -44,6 +46,7 @@ function lockScroll() {
 
 export function Modal({ open, onClose, title, children, size = "md", bodyClassName = "", footer, variant = "dialog" }: Props) {
   const sheet = variant === "sheet";
+  const drawer = variant === "drawer";
   const ref = useRef<HTMLDialogElement>(null);
   // Il dialog viene montato in un portale su <body>: gli antenati con
   // `backdrop-filter` (le card "vetro chiaro" della modalità cucina, la timeline)
@@ -68,12 +71,16 @@ export function Modal({ open, onClose, title, children, size = "md", bodyClassNa
       onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
       className={
-        sheet
+        drawer
+          ? "ds fixed inset-0 z-50 m-0 mt-auto max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1.5rem)] w-screen max-w-[100vw] rounded-t-dlg border border-b-0 border-blu-150 bg-white p-0 text-blu-950 shadow-[0_-12px_40px_oklch(25%_0.038_228/.2)] transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] backdrop:bg-blu-950/45 open:flex open:flex-col motion-reduce:transition-none starting:open:translate-y-full min-[700px]:mt-0 min-[700px]:ml-auto min-[700px]:h-dvh min-[700px]:max-h-dvh min-[700px]:w-[min(24rem,92vw)] min-[700px]:rounded-none min-[700px]:rounded-l-dlg min-[700px]:border-r-0 min-[700px]:border-b min-[700px]:shadow-[-12px_0_40px_oklch(25%_0.038_228/.2)] min-[700px]:starting:open:translate-x-full min-[700px]:starting:open:translate-y-0"
+          : sheet
           ? "ds fixed inset-x-0 bottom-0 z-50 rounded-t-dlg border border-b-0 border-blu-150 bg-white p-0 text-blu-950 shadow-[0_-12px_40px_oklch(25%_0.038_228/.2)] transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] backdrop:bg-blu-950/45 open:flex open:flex-col motion-reduce:transition-none starting:open:translate-y-full"
           : "ds fixed inset-0 z-50 m-auto rounded-dlg border border-blu-150 bg-white p-0 text-blu-950 shadow-[0_18px_50px_oklch(25%_0.038_228/.22)] backdrop:bg-blu-950/45 open:flex open:flex-col"
       }
       style={
-        sheet
+        drawer
+          ? undefined
+          : sheet
           ? {
               width: `min(${SIZE_PX[size]}px, 100vw)`,
               maxWidth: "100vw",
@@ -86,7 +93,9 @@ export function Modal({ open, onClose, title, children, size = "md", bodyClassNa
             }
       }
     >
-      {sheet && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-blu-200" />}
+      {(sheet || drawer) && (
+        <span aria-hidden className={`mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-blu-200 ${drawer ? "min-[700px]:hidden" : ""}`} />
+      )}
       {title && (
         <div className="flex items-center justify-between gap-3 border-b border-blu-150 px-5 py-3 sm:px-6">
           <h2 className="text-(length:--fs-sec) font-bold">{title}</h2>
@@ -111,7 +120,7 @@ export function Modal({ open, onClose, title, children, size = "md", bodyClassNa
         <div
           className="flex shrink-0 gap-2 border-t border-blu-150 px-5 pt-3 sm:px-6"
           // foglio: il fondo resta sopra l'indicatore home dell'iPhone
-          style={{ paddingBottom: sheet ? "calc(0.75rem + env(safe-area-inset-bottom, 0px))" : "0.75rem" }}
+          style={{ paddingBottom: sheet || drawer ? "calc(0.75rem + env(safe-area-inset-bottom, 0px))" : "0.75rem" }}
         >
           {footer}
         </div>

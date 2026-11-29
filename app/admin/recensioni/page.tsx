@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ds/Feedback";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { ReviewsBrowser } from "@/components/admin/ReviewsBrowser";
+import { MarkReviewsSeen } from "@/components/admin/HubNews";
 import type { AdminReview } from "@/components/admin/ReviewMiniCard";
 
 export const metadata: Metadata = { title: "Recensioni — Ricettario" };
@@ -45,6 +46,7 @@ export default async function RecensioniPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <MarkReviewsSeen />
       <PageHeader
         title="Recensioni"
         meta={`${totalReviews} recension${totalReviews === 1 ? "e" : "i"} degli ospiti${globalAvg ? ` · media ${globalAvg}` : ""}`}

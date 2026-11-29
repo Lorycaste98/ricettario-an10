@@ -276,34 +276,57 @@ export function RatingInput({
   variant?: "buttons" | "bar";
 }) {
   if (variant === "bar") {
+    // 4.12 a barra (pagina voti degli ospiti): 10 segmenti uniti; su contenitore stretto (< 27rem)
+    // due righe 1–5 / 6–10 così ogni segmento resta ≥ 44px. Il riempimento sotto il voto scelto
+    // solo sulla riga unica: su due righe faceva sembrare scelti anche i numeri della riga sotto.
+    // Tastiera: un solo segmento nel giro del Tab, frecce per muoversi (radiogroup).
+    const focusAt = (el: HTMLElement, n: number) => {
+      const next = Math.min(10, Math.max(1, n));
+      onChange(next);
+      (el.parentElement?.querySelector(`[data-n="${next}"]`) as HTMLElement | null)?.focus();
+    };
     return (
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-10 overflow-hidden rounded-[0.625rem] border border-blu-200 bg-white">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
-          const on = value === n;
-          const below = value !== null && n < value;
-          return (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => onChange(n)}
-              className={clsx(
-                "tabular relative h-11 min-w-0 text-[0.9375rem] font-bold transition-colors not-first:border-l focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/35 focus-visible:ring-inset",
-                on
-                  ? "border-arancio-scuro bg-arancio-scuro text-white"
-                  : below
-                    ? "border-arancio-200 bg-arancio-50 text-arancio-scuro"
-                    : "border-blu-150 text-blu-950 hover:bg-blu-100"
-              )}
-            >
-              {/* key = voto: il numero scelto rimonta e rifà il salto a ogni scelta */}
-              <span key={on ? `on-${n}` : n} className={clsx("inline-block", on && "rating-pop")}>
-                {n}
-              </span>
-            </button>
-          );
-        })}
+      <div className="@container">
+        <div
+          role="radiogroup"
+          aria-label={label}
+          className="grid grid-cols-5 gap-px overflow-hidden rounded-[0.625rem] border border-blu-200 bg-blu-150 @min-[27rem]:grid-cols-10"
+        >
+          {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+            const on = value === n;
+            const below = value !== null && n < value;
+            return (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                data-n={n}
+                aria-checked={on}
+                tabIndex={(value ?? 1) === n ? 0 : -1}
+                onClick={() => onChange(n)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); focusAt(e.currentTarget, n + 1); }
+                  else if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); focusAt(e.currentTarget, n - 1); }
+                  else if (e.key === "Home") { e.preventDefault(); focusAt(e.currentTarget, 1); }
+                  else if (e.key === "End") { e.preventDefault(); focusAt(e.currentTarget, 10); }
+                }}
+                className={clsx(
+                  "tabular relative h-11 min-w-0 text-[1rem] font-bold transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/45 focus-visible:ring-inset",
+                  on
+                    ? "bg-arancio-scuro text-white"
+                    : below
+                      ? "bg-white text-blu-950 hover:bg-blu-100 @min-[27rem]:bg-arancio-50 @min-[27rem]:text-arancio-scuro"
+                      : "bg-white text-blu-950 hover:bg-blu-100"
+                )}
+              >
+                {/* key = voto: il numero scelto rimonta e rifà il salto a ogni scelta */}
+                <span key={on ? `on-${n}` : n} className={clsx("inline-block", on && "rating-pop")}>
+                  {n}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   }

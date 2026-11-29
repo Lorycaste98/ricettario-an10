@@ -11,7 +11,8 @@ import RicetteGestioneClient from "./RicetteGestioneClient";
 export const metadata: Metadata = { title: "Gestione ricette — Ricettario Admin" };
 export const dynamic = "force-dynamic";
 
-export default async function RicetteGestionePage() {
+export default async function RicetteGestionePage({ searchParams }: { searchParams: Promise<{ mostra?: string }> }) {
+  const { mostra } = await searchParams;
   const session = await getSession();
   if (!session) redirect("/login");
 
@@ -49,7 +50,7 @@ export default async function RicetteGestionePage() {
           </Link>
         }
       />
-      <RicetteGestioneClient initialRecipes={items} />
+      <RicetteGestioneClient initialRecipes={items} initialFilter={mostra === "non-pronte" ? "hidden" : "all"} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { MenuGrid, NewMenuLink } from "@/components/menu/MenuGrid";
 import { NextMenuCard } from "@/components/menu/NextMenuCard";
 import { getMenuSummaries, getNextMenu } from "@/lib/queries";
 import { getSession } from "@/lib/session";
+import { reviewShare } from "@/lib/review-share";
 import { PageHeader } from "@/components/ds/PageHeader";
 import type { Metadata } from "next";
 
@@ -17,6 +18,7 @@ export default async function MenuListPage() {
   const isAdmin = !!(await getSession());
   const [menus, next] = await Promise.all([getMenuSummaries(isAdmin), getNextMenu(isAdmin)]);
   const upcoming = countUpcoming(menus);
+  const share = isAdmin ? await reviewShare(next?.reviewToken) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -25,7 +27,7 @@ export default async function MenuListPage() {
         meta={`${menus.length} menù${upcoming ? ` · ${upcoming} in programma` : ""}`}
         actions={isAdmin ? <NewMenuLink /> : undefined}
       />
-      {next && <NextMenuCard menu={next} />}
+      {next && <NextMenuCard menu={next} share={share} />}
       <MenuGrid menus={menus} />
     </div>
   );

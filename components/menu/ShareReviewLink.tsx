@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Check, Copy, QrCode, Share2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -10,7 +10,18 @@ import { Button } from "@/components/ds/Button";
  * azioni del dettaglio menù; la finestra mostra il QR, il link, «Copia» e «Invia» (condivisione
  * di sistema, dove c'è).
  */
-export function ShareReviewLink({ url, qrDataUrl, menuName }: { url: string; qrDataUrl: string; menuName?: string }) {
+export function ShareReviewLink({
+  url,
+  qrDataUrl,
+  menuName,
+  trigger,
+}: {
+  url: string;
+  qrDataUrl: string;
+  menuName?: string;
+  /** bottone diverso da «Recensioni ospiti» (es. «Link voti» sulla scheda del prossimo servizio) */
+  trigger?: (open: () => void) => ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -27,9 +38,13 @@ export function ShareReviewLink({ url, qrDataUrl, menuName }: { url: string; qrD
 
   return (
     <>
-      <Button variant="secondary" icon={<QrCode />} onClick={() => setOpen(true)}>
-        Recensioni ospiti
-      </Button>
+      {trigger ? (
+        trigger(() => setOpen(true))
+      ) : (
+        <Button variant="secondary" icon={<QrCode />} onClick={() => setOpen(true)}>
+          Recensioni ospiti
+        </Button>
+      )}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Recensioni degli ospiti" size="sm">
         <div className="flex flex-col items-center gap-4 text-center">

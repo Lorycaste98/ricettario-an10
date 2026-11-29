@@ -17,7 +17,8 @@ type Icon = ComponentType<{ className?: string }>;
  * - `AdminFrame`: usato da `app/admin/layout.tsx` e, per l'admin, da `app/impostazioni/layout.tsx`
  *   (le impostazioni sono nel blocco «Tu» della stessa zona, D9).
  *   Da 900px di contenitore mette a sinistra la sotto-navigazione a colonna; sotto,
- *   ogni sotto-pagina ha in cima «‹ Gestione» (su iPhone la dashboard fa da elenco).
+ *   ogni sotto-pagina ha in cima «‹ Gestione». L'hub `/admin` non ha la sotto-navigazione: è già
+ *   lui l'indice (zone principali in pagina, il resto nel menù «Altro»).
  *   I form (nuova/modifica ricetta e menù) occupano tutta la larghezza: hanno la loro barra.
  */
 
@@ -32,19 +33,17 @@ export function AdminFrame({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  if (ADMIN_FORM_ROUTE.test(pathname)) return <>{children}</>;
-  const home = pathname === "/admin";
+  // I form hanno la loro barra; l'hub è già l'indice di tutto (sotto-navigazione = doppione)
+  if (ADMIN_FORM_ROUTE.test(pathname) || pathname === "/admin") return <>{children}</>;
 
   return (
     <div className="items-start gap-(--gap) @min-[900px]:grid @min-[900px]:grid-cols-[clamp(13rem,21cqi,15.5rem)_minmax(0,1fr)]">
       <AdminSubNav overview={overview} isSuperAdmin={isSuperAdmin} pathname={pathname} />
       <div className="flex min-w-0 flex-col gap-3">
-        {!home && (
-          <Link href="/admin" className={clsx(backLinkCls, "self-start @min-[900px]:hidden")}>
-            <ChevronLeft size={18} className="shrink-0" aria-hidden />
-            <span className="truncate">Gestione</span>
-          </Link>
-        )}
+        <Link href="/admin" className={clsx(backLinkCls, "self-start @min-[900px]:hidden")}>
+          <ChevronLeft size={18} className="shrink-0" aria-hidden />
+          <span className="truncate">Gestione</span>
+        </Link>
         {children}
       </div>
     </div>
@@ -101,7 +100,7 @@ function AdminSubNav({ overview, isSuperAdmin, pathname }: { overview: AdminOver
         ))}
       </div>
       <GroupTitle>Consulta e gestisci</GroupTitle>
-      {item("/admin", "Panoramica", LayoutDashboard, "ricette", undefined, true)}
+      {item("/admin", "Gestione", LayoutDashboard, "neutro", undefined, true)}
       {sections.filter((s) => s.group === "contenuti").map((s) => item(s.href, s.label, s.icon, s.area, sectionCount(s.key, overview)))}
       <GroupTitle>Persone</GroupTitle>
       {sections.filter((s) => s.group === "persone").map((s) => item(s.href, s.label, s.icon, s.area, sectionCount(s.key, overview)))}
