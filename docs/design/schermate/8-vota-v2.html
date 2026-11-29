@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vota il menù · versione 2</title>
+<!--
+  Pagina pubblica /recensisci/[token], versione 2 (29/11/2026), dopo il parere di Impeccable sulla versione slim.
+  Novità: piatti raggruppati per portata (dal foglio «Per gli ospiti»), scala su due righe 1–5 / 6–10 quando la
+  scheda è stretta (bersagli ≥ 44px), scheda votata che si chiude in una riga col voto e «Cambia», «Non l'ho provata»
+  che si chiude in una riga grigia con «Annulla», avanzamento «3 di 8» nella barra in fondo (piena, senza sfumatura),
+  ringraziamento con il riepilogo dei voti e il link al menù della serata.
+  Stati: #voto (default, a metà), #conferma (Invia con piatti senza voto), #invio (bottone fermo «Invio…»), #errore (invio fallito: il bottone diventa «Riprova», i voti restano
+  sul telefono), #grazie (dopo l'invio), #link (token sbagliato o menù tolto).
+  Comportamento: votando, la scheda si chiude in una riga dopo 600 ms e la successiva aperta scorre in vista;
+  frecce ←/→ dentro la scala (radiogroup con tabindex mobile).
+-->
+<style>
+:root{
+  --blu-950:oklch(25% 0.038 228);--blu-800:oklch(40% 0.075 228);--blu-700:oklch(52% 0.091 228);--blu-600:oklch(55.5% 0.107 228.5);
+  --blu-300:oklch(83.5% 0.062 222);--blu-250:oklch(78.8% 0.041 226);--blu-200:oklch(86% 0.028 226);--blu-150:oklch(91% 0.021 224);
+  --blu-100:oklch(95% 0.017 225);--blu-50:oklch(98% 0.006 224);
+  --grigio:oklch(51% 0.038 226);--grigio-chiaro:oklch(65% 0.034 225);
+  --arancio-pieno:oklch(57.5% 0.19 41.7);--arancio-scuro:oklch(52% 0.17 41.7);--arancio-50:oklch(96.7% 0.019 55);--arancio-200:oklch(88% 0.07 50);
+  --verde:oklch(49% 0.106 154);--rosa:oklch(53.9% 0.193 6.5);--rosa-50:oklch(95% 0.03 6);--rosa-200:oklch(86% 0.06 6);--verde-50:oklch(94% 0.04 154);
+  --giallo-ink:oklch(49% 0.1 85);--oro-50:oklch(95% 0.07 95);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--blu-50);color:var(--blu-950);font:16px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+svg.i{width:1.125rem;height:1.125rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button,a{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-decoration:none}
+:focus-visible{outline:2px solid var(--blu-600);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+
+/* testata */
+header{background:var(--blu-800);color:#fff;text-align:center;padding:calc(env(safe-area-inset-top,0px) + 1.25rem) 1rem 1.375rem}
+header .in{max-width:36rem;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:.4rem}
+header svg.logo{height:1.75rem;width:auto;color:#fff}
+header .k{margin-top:.5rem;font-size:.75rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--blu-200)}
+header h1{font-size:1.5rem;line-height:1.15;text-wrap:balance}
+header .d{font-size:.875rem;color:var(--blu-200)}
+
+.wrap{max-width:36rem;margin:0 auto;padding:1rem .75rem 0}
+.name{display:flex;flex-direction:column;gap:.35rem;margin-bottom:1rem}
+.name label{font-size:.875rem;font-weight:650}.name label span{color:var(--grigio);font-weight:400}
+.name input{height:2.75rem;border:1px solid var(--blu-200);border-radius:.625rem;padding:0 .75rem;font-size:16px;background:#fff;color:var(--blu-950)}
+.legend{display:flex;justify-content:space-between;font-size:.8125rem;color:var(--grigio);margin:0 .125rem .75rem}
+.legend b{color:var(--blu-950);font-weight:650}
+h2.course{font-size:.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--grigio);margin:1.25rem .125rem .5rem}
+h2.course:first-of-type{margin-top:0}
+.stack{display:flex;flex-direction:column;gap:.5rem}
+
+/* scheda piatto */
+.dish{background:#fff;border:1px solid var(--blu-150);border-radius:1rem;padding:.75rem;container-type:inline-size}
+.top{display:flex;align-items:center;gap:.625rem}
+.ph{width:2.75rem;height:2.75rem;border-radius:.625rem;flex:none;background:var(--c)}
+.ph.none{--c:var(--blu-100);color:var(--blu-250);display:flex;align-items:center;justify-content:center}
+.anchors{display:flex;justify-content:space-between;font-size:.75rem;color:var(--grigio);margin-top:.3rem}
+.top h3{font-size:1rem;line-height:1.2;flex:1;min-width:0}
+.scale{margin-top:.625rem;display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--blu-200);border-radius:.625rem;overflow:hidden}
+.scale button{height:2.75rem;font-weight:700;font-size:1rem;border-left:1px solid var(--blu-150)}
+.scale button:nth-child(5n+1){border-left:0}
+.scale button:nth-child(n+6){border-top:1px solid var(--blu-150)}
+.scale button.on{background:var(--arancio-scuro);color:#fff;border-color:var(--arancio-scuro)}
+@container (min-width:27rem){
+  .scale{grid-template-columns:repeat(10,1fr)}
+  .scale button:nth-child(n+6){border-top:0}
+  .scale button:nth-child(5n+1){border-left:1px solid var(--blu-150)}
+  .scale button:first-child{border-left:0}
+  .scale button.low{background:var(--arancio-50);color:var(--arancio-scuro);border-color:var(--arancio-200)}
+}
+.extra{display:flex;gap:.5rem;margin-top:.625rem;flex-wrap:wrap}
+.chip{height:2.25rem;padding:0 .8rem;border-radius:99px;border:1px solid var(--blu-200);display:inline-flex;align-items:center;gap:.35rem;font-size:.875rem;font-weight:600;background:#fff;position:relative}
+.chip::after{content:"";position:absolute;inset:-5px 0}
+.ghost{height:2.25rem;padding:0 .5rem;display:inline-flex;align-items:center;gap:.35rem;font-size:.875rem;font-weight:600;color:var(--blu-700);position:relative}
+.ghost::after{content:"";position:absolute;inset:-.25rem 0}
+textarea{width:100%;margin-top:.625rem;min-height:4.5rem;border:1px solid var(--blu-200);border-radius:.625rem;padding:.6rem .75rem;font:16px/1.4 inherit;font-family:inherit;color:var(--blu-950);resize:vertical}
+
+/* votata: una riga */
+.dish.voted{padding:.5rem .5rem .5rem .75rem;border-color:var(--blu-150)}
+.dish.voted .ph,.dish.skip .ph{width:2.25rem;height:2.25rem;border-radius:.5625rem}
+.dish.voted h3{font-size:.9375rem}
+.dish.voted .sub{display:block;font-size:.8125rem;color:var(--grigio);font-weight:400;margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vote{width:2.25rem;height:2.25rem;border-radius:50%;background:var(--oro-50);color:var(--giallo-ink);font-weight:800;font-size:1.0625rem;display:flex;align-items:center;justify-content:center;flex:none}
+.dish.skip{background:var(--blu-50);border-style:dashed;border-color:var(--blu-250);padding:.5rem .5rem .5rem .75rem}
+.dish.skip h3{color:var(--grigio);font-weight:600;font-size:.9375rem}
+.dish.skip .sub{display:block;font-size:.8125rem;color:var(--grigio);font-weight:400}
+.dish.skip .ph{filter:grayscale(1)}
+
+/* barra in fondo: piena, senza sfumatura */
+.bar{position:sticky;bottom:0;margin-top:1.25rem;background:var(--blu-50);border-top:1px solid var(--blu-150);padding:.75rem .75rem calc(env(safe-area-inset-bottom,0px) + .75rem)}
+.bar .in{max-width:36rem;margin:0 auto;display:flex;align-items:center;gap:.75rem}
+.prog{flex:1;min-width:0}
+.prog small{display:block;font-size:.8125rem;color:var(--grigio);margin-bottom:.35rem}.prog small b{color:var(--blu-950)}
+.dots{display:flex;gap:3px}.dots i{flex:1;height:.375rem;border-radius:99px;background:var(--blu-150)}.dots i.v{background:var(--verde)}.dots i.s{background:var(--blu-250)}
+.send[disabled]{background:var(--blu-250);color:var(--blu-950)}
+.send{height:3rem;padding:0 1.25rem;border-radius:.75rem;background:var(--arancio-pieno);color:#fff;font-weight:700;font-size:1rem;white-space:nowrap}
+
+/* grazie */
+.thanks{background:#fff;border:1px solid var(--blu-150);border-radius:1.25rem;padding:1.5rem 1.125rem 1.25rem;text-align:center}
+.okmark{width:3.5rem;height:3.5rem;border-radius:50%;background:var(--verde-50);color:var(--verde);display:flex;align-items:center;justify-content:center;margin:0 auto .75rem}
+.okmark svg{width:1.75rem;height:1.75rem}
+.thanks h2{font-size:1.5rem}
+.thanks p{color:var(--grigio);margin-top:.35rem;text-wrap:pretty}
+.mine{margin:1.125rem 0 0;text-align:left;border-top:1px solid var(--blu-150)}
+.mine li{list-style:none;display:flex;align-items:center;gap:.625rem;padding:.5rem 0;border-bottom:1px solid var(--blu-150);font-size:.9375rem}
+.mine li span{flex:1;min-width:0}
+.mine .v{width:2rem;height:2rem;border-radius:50%;background:var(--oro-50);color:var(--giallo-ink);font-weight:800;font-size:.875rem;display:flex;align-items:center;justify-content:center}
+.mine .n{color:var(--grigio);font-size:.8125rem}
+.sign{margin-top:1.125rem;font-size:.9375rem;font-style:italic;color:var(--blu-800)}
+.acts{display:grid;gap:.5rem;margin-top:1rem}
+.b{height:2.875rem;border-radius:.75rem;display:flex;align-items:center;justify-content:center;gap:.45rem;font-weight:650}
+.b.sec{background:#fff;border:1px solid var(--blu-200)}
+.b.txt{color:var(--blu-700)}
+
+
+/* stati di errore e conferma */
+.banner{display:flex;gap:.625rem;align-items:flex-start;background:var(--rosa-50);border:1px solid var(--rosa-200);color:var(--blu-950);border-radius:.75rem;padding:.625rem .75rem;margin-bottom:.625rem;font-size:.875rem}
+.banner svg{color:var(--rosa);margin-top:.1rem}.banner b{display:block}
+.banner button{margin-left:auto;height:2.25rem;padding:0 .75rem;border-radius:.625rem;background:#fff;border:1px solid var(--blu-200);font-weight:650;font-size:.875rem;white-space:nowrap;position:relative}
+.banner button::after{content:"";position:absolute;inset:-5px 0}
+.sheet-scrim{position:fixed;inset:0;background:oklch(25% 0.038 228 / .38);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#fff;border-radius:1.25rem 1.25rem 0 0;padding:.5rem 1rem calc(env(safe-area-inset-bottom,0px) + 1.25rem);max-width:36rem;margin:0 auto}
+.sheet .grab{display:block;width:2.75rem;height:.3125rem;border-radius:99px;background:var(--blu-250);margin:0 auto .75rem}
+.sheet h2{font-size:1.25rem}.sheet p{color:var(--grigio);margin-top:.25rem}
+.sheet ul{margin:.75rem 0 1rem;padding:0;list-style:none;border-top:1px solid var(--blu-150)}
+.sheet li{padding:.5rem 0;border-bottom:1px solid var(--blu-150);font-size:.9375rem}
+.sheet li{padding:0}.sheet .go{display:flex;justify-content:space-between;align-items:center;min-height:2.75rem;font-weight:600;color:var(--blu-700)}
+.sheet .go span{color:var(--grigio-chiaro);font-size:1.25rem}
+.sheet .row2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.b.pri{background:var(--arancio-pieno);color:#fff}
+.gone{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem 1.25rem;gap:.5rem}
+.gone .okmark{background:var(--blu-100);color:var(--blu-800)}
+.gone p{color:var(--grigio);max-width:30ch}
+
+/* selettore (non fa parte del disegno) */
+.pick{position:fixed;top:.5rem;right:.5rem;z-index:30;display:flex;gap:.25rem;background:var(--blu-950);padding:.25rem;border-radius:.6rem;font:700 11px ui-monospace,Menlo,monospace}
+.pick a{color:#fff;padding:.2rem .5rem;border-radius:.4rem}.pick a.on{background:var(--arancio-pieno)}
+body.shot .pick{display:none}
+@media (prefers-reduced-motion:no-preference){.dish{transition:padding .2s}}
+</style>
+</head>
+<body>
+<nav class="pick"><a href="#voto">voto</a><a href="#conferma">conferma</a><a href="#invio">invio</a><a href="#errore">errore</a><a href="#grazie">grazie</a><a href="#link">link scaduto</a></nav>
+<header><div class="in">
+  <svg class="logo" viewBox="0 0 120 40" aria-label="Ricettario AN10"><g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 34 16 6l12 28M9 23h14"/><path d="M36 34V6l18 28V6"/><path d="M64 13l7-7v28"/><ellipse cx="96" cy="20" rx="12" ry="14"/></g></svg>
+  <h1 id="hd-t">Cena di Natale B8T</h1>
+  <p class="d" id="hd-d">Vota i piatti che hai assaggiato · giovedì 5 dicembre</p>
+</div></header>
+<main id="main"></main>
+<script>
+const I = {
+  check:'<path d="M20 6 9 17l-5-5"/>', msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  ban:'<circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/>', menu:'<path d="M3 18h18"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 11V9M10.5 9h3"/><path d="M4 21h16"/>',
+  alert:'<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  user:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/>',
+};
+const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+// foto finte: tinte calde piene (nell'app sono le foto vere)
+const P = ["oklch(70% 0.09 60)","oklch(62% 0.12 40)","oklch(74% 0.08 95)","oklch(58% 0.1 30)","oklch(80% 0.06 80)","oklch(55% 0.08 50)"];
+const COURSES = [
+  ["Antipasti", [
+    {n:"Vitello tonnato",s:"voted",v:9,c:"«Salsa perfetta»",p:0},
+    {n:"Insalata russa",s:"voted",v:7,p:2},
+  ]],
+  ["Primi", [
+    {n:"Lasagne alla bolognese",s:"skip",p:1},
+    {n:"Risotto zucca e salsiccia",s:"open",v:8,p:3,comment:true},
+  ]],
+  ["Secondi", [
+    {n:"Roastbeef con salsa verde",s:"open",p:5},
+    {n:"Patate al forno",s:"open",p:null},
+  ]],
+  ["Dolci", [
+    {n:"Panettone gastronomico",s:"open",p:4},
+    {n:"Tiramisù",s:"open",p:null},
+  ]],
+];
+const scale = (v) => `<div class="scale" role="radiogroup" aria-label="Voto da 1 a 10">${Array.from({length:10},(_,k)=>k+1).map(n=>`<button role="radio" aria-checked="${n===v}" tabindex="${(v?n===v:n===1)?0:-1}" class="num${v&&n<v?" low":""}${n===v?" on":""}">${n}</button>`).join("")}</div>`;
+const ph = (p) => p === null ? `<span class="ph none" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg></span>` : `<span class="ph" style="--c:${P[p]}" role="img" aria-label="foto"></span>`;
+const dish = (d) => {
+  if (d.s === "voted") return `<article class="dish voted"><div class="top">${ph(d.p)}<h3>${d.n}<span class="sub">${d.c ? d.c : "Il tuo voto"}</span></h3><span class="vote num" aria-label="voto ${d.v}">${d.v}</span><button class="ghost">Cambia</button></div></article>`;
+  if (d.s === "skip") return `<article class="dish skip"><div class="top">${ph(d.p)}<h3>${d.n}<span class="sub">Non l'hai provata</span></h3><button class="ghost">Annulla</button></div></article>`;
+  return `<article class="dish"><div class="top">${ph(d.p)}<h3>${d.n}</h3></div>${scale(d.v)}<p class="anchors" aria-hidden="true"><span>1 · non mi è piaciuto</span><span>memorabile · 10</span></p>
+    ${d.comment ? `<textarea aria-label="Commento su ${d.n}" placeholder="Cosa ti è piaciuto? (facoltativo)">Cremoso, la salsiccia si sentiva bene</textarea>` : ""}
+    <div class="extra"><button class="chip">${ic("ban")} Non l'ho provata</button>${d.comment ? "" : `<button class="ghost">${ic("msg")} Commento</button>`}</div></article>`;
+};
+const all = COURSES.flatMap(c => c[1]);
+const voted = all.filter(d => d.s === "voted" || (d.s === "open" && d.v)).length;
+const VOTE = (err, sending) => `<div class="wrap">
+  <div class="name"><label for="nm">Il tuo nome <span>(facoltativo)</span></label><input id="nm" value="Giulia" autocomplete="given-name"></div>
+    ${COURSES.map(([t, ds]) => `<h2 class="course">${t}</h2><div class="stack">${ds.map(dish).join("")}</div>`).join("")}
+</div>
+<div class="bar">${err ? `<div class="banner" role="alert" style="max-width:36rem;margin:0 auto .625rem">${ic("alert")}<span><b>Voti non inviati: manca la connessione</b>Restano su questo telefono finché non riprovi.</span></div>` : ""}<div class="in"><div class="prog"><small><b class="num">${voted} di ${all.length}</b> piatti votati · 1 non provato</small><div class="dots" aria-hidden="true">${all.map(d=>`<i class="${d.s==="skip"?"s":(d.v?"v":"")}"></i>`).join("")}</div></div><button class="send"${sending ? " disabled aria-busy=\"true\"" : ""}>${err ? "Riprova" : sending ? "Invio…" : `Invia ${voted} voti`}</button></div></div>`;
+const CONFERMA = () => VOTE() + `<div class="sheet-scrim"></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="cf-t"><span class="grab"></span>
+  <h2 id="cf-t">4 piatti senza voto</h2><p>Puoi votarli adesso o inviare solo quelli che hai votato.</p>
+  <ul>${["Roastbeef con salsa verde","Patate al forno","Panettone gastronomico","Tiramisù"].map(n=>`<li><a class="go" href="#voto">${n}<span aria-hidden="true">›</span></a></li>`).join("")}</ul>
+  <div class="row2"><button class="b sec">Torna ai piatti</button><button class="b pri">Invia 3 voti</button></div></section>`;
+const LINK = () => `<section class="gone"><div class="okmark">${ic("link")}</div><h2 style="font-size:1.375rem">Questo link non vale più</h2><p>Forse il menù è stato tolto o il link è stato copiato a metà. Chiedi a chi ti ha invitato di rimandartelo: basta rispondere al messaggio con cui l'hai ricevuto.</p></section>`;
+const GRAZIE = () => `<div class="wrap" style="padding-bottom:2rem"><section class="thanks">
+  <div class="okmark">${ic("check")}</div>
+  <h2>Grazie, Giulia!</h2>
+  <p>I tuoi 6 voti sono arrivati in cucina. Servono a decidere cosa rifare alla prossima cena.</p>
+  <ul class="mine">${[["Vitello tonnato",9],["Insalata russa",7],["Risotto zucca e salsiccia",8],["Roastbeef con salsa verde",9],["Panettone gastronomico",10],["Tiramisù",8]].map(([n,v])=>`<li><span>${n}</span><b class="v num">${v}</b></li>`).join("")}<li><span class="n">Lasagne alla bolognese · non provata</span></li></ul>
+  <p class="sign">«Grazie di essere passati. Alla prossima!» — lo chef</p>
+  <div class="acts"><a class="b sec" href="#">${ic("menu")} Rivedi il menù della serata</a><a class="b txt" href="#voto">${ic("user")} Vota per un'altra persona</a></div>
+</section></div>`;
+function render(){
+  const v = (location.hash || "#voto").slice(1);
+  document.getElementById("main").innerHTML = ({grazie:GRAZIE, conferma:CONFERMA, errore:()=>VOTE(true), invio:()=>VOTE(false,true), link:LINK}[v] || VOTE)();
+  document.getElementById("hd-t").hidden = document.getElementById("hd-d").hidden = v === "link";
+  document.querySelectorAll(".pick a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
+  if (new URLSearchParams(location.search).has("shot")) document.body.classList.add("shot");
+}
+addEventListener("hashchange", render); render();
+</script>
+</body>
+</html>

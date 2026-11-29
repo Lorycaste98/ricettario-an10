@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hub admin · versione 2</title>
+<!--
+  Hub «dietro le quinte» (/admin), versione 2 (29/11/2026): unisce le proposte A/B/C dopo il parere di Impeccable.
+  Stesse zone su ogni schermo (D1): prossimo servizio · da fare · novità · archivio. Il resto (categorie, utenti,
+  aspetto, importa, statistiche, profilo, impostazioni, esci) sta nel pannello «Altro»: foglio dal basso sul telefono,
+  pannello a lato da 700px. Stati: #pieno (default), #altro (pannello aperto), #vuoto (nessun servizio, niente da fare).
+  Nel mockup le colonne seguono la larghezza dello schermo; nell'app saranno container query su `main`.
+-->
+<style>
+:root{
+  --blu-950:oklch(25% 0.038 228);--blu-900:oklch(32% 0.06 228);--blu-800:oklch(40% 0.075 228);--blu-700:oklch(52% 0.091 228);--blu-600:oklch(55.5% 0.107 228.5);
+  --blu-300:oklch(83.5% 0.062 222);--blu-250:oklch(78.8% 0.041 226);--blu-200:oklch(86% 0.028 226);--blu-150:oklch(91% 0.021 224);
+  --blu-120:oklch(91.7% 0.026 224);--blu-100:oklch(95% 0.017 225);--blu-50:oklch(98% 0.006 224);
+  --grigio:oklch(51% 0.038 226);--grigio-chiaro:oklch(65% 0.034 225);
+  --arancio-pieno:oklch(57.5% 0.19 41.7); /* proposta: era 59% (4.47:1 col bianco), così 4.8:1 */
+  --giallo-400:oklch(88.3% 0.165 92);--giallo-ink:oklch(49% 0.1 85);--oro-50:oklch(95% 0.07 95);
+  --verde:oklch(49% 0.106 154);--verde-50:oklch(94% 0.04 154);--verde-chiaro:oklch(78% 0.13 154);--rosa:oklch(53.9% 0.193 6.5);--rosa-50:oklch(95% 0.03 6);
+  --adm-900:oklch(27% 0.05 255);--adm-200:oklch(88% 0.025 255);--adm-800:oklch(36% 0.06 255);--adm-150:oklch(90% 0.02 255);--adm-100:oklch(94.5% 0.016 255);--adm-50:oklch(97.5% 0.007 255);
+  --area-ricette:oklch(55.5% 0.107 228.5);--area-ricette-50:oklch(95% 0.03 228);--area-menu:oklch(52% 0.13 330);--area-menu-50:oklch(95.5% 0.025 330);
+  --area-ingr:oklch(50% 0.11 135);--area-ingr-50:oklch(95.5% 0.035 135);--area-voc:oklch(52% 0.12 70);--area-voc-50:oklch(96% 0.035 75);
+  --pad:clamp(1rem,2.5vw,1.5rem);--gap:clamp(.75rem,1.6vw,1.125rem);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--adm-50);color:var(--blu-950);font:15px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+svg.i{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:1rem;height:1rem}
+a,button{color:inherit;text-decoration:none;font:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blu-600);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.app{min-height:100vh;display:flex}
+.main{flex:1;min-width:0;padding:0 var(--pad) 7rem;max-width:84rem;margin:0 auto}
+@media(min-width:700px){.main{padding-bottom:2.5rem}}
+
+/* ── cornice dietro le quinte (indaco, D9) ── */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--adm-900);display:flex;padding:.4rem .25rem 1.4rem;z-index:5}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:.15rem;font-size:.6875rem;color:var(--adm-200);position:relative}
+.tabs .on{color:#fff;font-weight:700}
+.tabs .on::before{content:"";position:absolute;inset:-.2rem .5rem;border-radius:.75rem;background:var(--arancio-pieno);z-index:-1}
+.tabs a.lens{margin-top:-1.3rem}.tabs .lens svg.i{width:2.1rem;height:2.1rem}
+.tabs .hump{position:absolute;left:50%;top:-.8rem;width:5.75rem;height:.9rem;transform:translateX(-50%);color:var(--adm-900)}
+.rail{display:none}
+@media(min-width:700px){
+  .tabs{display:none}
+  .rail{display:flex;flex-direction:column;align-items:center;gap:.9rem;width:5rem;flex:none;background:var(--adm-900);color:var(--adm-200);padding:1rem 0;font-size:.6875rem;position:sticky;top:0;height:100vh}
+  .rail a{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.3rem .5rem;border-radius:.75rem}
+  .rail .on{background:var(--arancio-pieno);color:#fff;font-weight:700}.rail .end{margin-top:auto}
+  .rail .lens svg{width:2.2rem;height:2.2rem}
+}
+
+/* ── testata ── */
+.logo{display:flex;justify-content:center;padding:1.25rem 0 .25rem;color:var(--blu-800)}
+.logo svg{height:1.6rem;width:auto}
+.head{display:flex;align-items:center;gap:.75rem;padding:1rem 0 .875rem}
+.head .t{flex:1;min-width:0}
+.cap{}
+.head h1{font-size:clamp(1.375rem,2.4vw,1.875rem);line-height:1.15;display:flex;align-items:center;gap:.5rem}
+.head p{color:var(--grigio);font-size:.8125rem;margin-top:.125rem}
+.admtag{display:inline-flex;align-items:center;height:1.4rem;padding:0 .55em;border-radius:99px;background:var(--adm-900);color:#fff;font-size:.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.head .acts{display:flex;gap:.5rem;align-items:center}
+.altro span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.1}.altro small{display:none;font-size:.6875rem;font-weight:500;color:var(--grigio)}
+@media(min-width:700px){.altro{height:2.75rem}.altro small{display:block}}
+.create{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:var(--gap)}
+.create .b{width:100%}
+.head .create{display:none}
+@media(min-width:700px){.create{display:none}.head .create{display:flex;margin:0}.head .create .b{width:auto}}
+
+/* ── pezzi comuni ── */
+.cap{display:flex;align-items:center;min-height:2.75rem;gap:.5rem;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--grigio);font-weight:700;margin:0 0 .25rem}
+.cap a{margin-left:auto;text-transform:none;letter-spacing:0;font-size:.8125rem;font-weight:600;color:var(--blu-700);display:inline-flex;align-items:center;gap:.15rem;min-height:2.75rem}
+.card{background:#fff;border:1px solid var(--blu-150);border-radius:1rem;min-width:0}
+.b{height:2.75rem;padding:0 1em;border-radius:.75rem;display:inline-flex;align-items:center;justify-content:center;gap:.45em;font-weight:600;border:1px solid transparent;white-space:nowrap;min-width:0}
+.b.pri{background:var(--arancio-pieno);color:#fff}
+.b.sec{background:#fff;border-color:var(--blu-200);color:var(--blu-950)}
+.b.ton{background:var(--adm-100);color:var(--adm-900)}
+.ico{width:2.25rem;height:2.25rem;border-radius:.65rem;display:flex;align-items:center;justify-content:center;flex:none;background:var(--c50,var(--adm-100));color:var(--c,var(--adm-900))}
+.chev{color:var(--grigio-chiaro);margin-left:auto}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:.75rem;padding:.625rem .875rem;min-height:3.25rem;border-bottom:1px solid var(--blu-150);width:100%;text-align:left}
+.row:last-child{border:0}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-weight:650;text-wrap:pretty}.row .t small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--grigio);font-size:.8125rem;line-height:1.3}
+.count{min-width:1.75rem;height:1.5rem;padding:0 .45rem;border-radius:99px;background:var(--adm-100);color:var(--adm-900);font-weight:750;font-size:.8125rem;display:inline-flex;align-items:center;justify-content:center}
+.gold{display:inline-flex;align-items:center;justify-content:center;width:2.25rem;height:2.25rem;border-radius:50%;background:var(--oro-50);color:var(--giallo-ink);font-weight:800;font-size:.9375rem;flex:none}
+.when{font-size:.75rem;color:var(--grigio);white-space:nowrap;align-self:flex-start;padding-top:.15rem}
+.newpill{font-size:.75rem;letter-spacing:0;text-transform:none;font-weight:700;color:var(--giallo-ink);background:var(--oro-50);border-radius:99px;padding:.1rem .5rem}
+.nwdot{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--blu-600);margin-right:.35rem;vertical-align:.1em}
+.quote{font-size:.875rem;margin-top:.2rem;color:var(--blu-950)}
+
+/* ── prossimo servizio (13.x «pass») ── */
+.pass{background:var(--blu-800);color:#fff;border-radius:1rem;padding:1rem 1.125rem 1.125rem;display:grid;gap:1rem;margin-bottom:var(--gap)}
+.pass .k{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--blu-300);font-weight:700}
+.pass h2{font-size:clamp(1.375rem,2.6vw,1.75rem);line-height:1.15;margin-top:.2rem}
+.pass .meta{color:var(--blu-200);font-size:.875rem;margin-top:.25rem}
+.clock{display:flex;align-items:baseline;gap:.5rem;margin-top:.75rem}
+.clock b{font-size:clamp(2.25rem,5vw,3rem);line-height:.9;color:var(--giallo-400);font-weight:800}
+.clock span{font-size:.875rem;color:var(--blu-200);line-height:1.25}
+.clock span strong{display:block;color:#fff;font-weight:650}
+.meters{display:grid;gap:.75rem}
+.meter{display:grid;grid-template-columns:1fr auto;gap:.3rem .5rem;align-items:baseline}
+.meter small{font-size:.8125rem;color:var(--blu-200)}
+.meter b{font-size:.9375rem}
+.meter i{grid-column:1/-1;height:.375rem;border-radius:99px;background:oklch(100% 0 0 / .14);overflow:hidden;display:block}
+.meter i::after{content:"";display:block;height:100%;width:var(--p);background:var(--verde-chiaro);border-radius:99px}
+.meter.time i::after{background:var(--giallo-400)}
+.pass .acts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:.5rem}.pass .acts .b{padding:0 .75em}
+.b.onblue{background:#fff;color:var(--blu-950)}
+.b.ghostblue{border-color:oklch(100% 0 0 / .35);color:#fff}
+.pass .next{grid-column:1/-1;display:flex;align-items:center;gap:.5rem;border-top:1px solid oklch(100% 0 0 / .14);padding-top:.75rem;font-size:.875rem;color:var(--blu-200)}
+.pass .next b{color:#fff;font-weight:650}.pass .next span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pass .next a{margin-left:auto;color:#fff;font-weight:600;display:inline-flex;align-items:center;gap:.2rem;min-height:2.75rem}
+@media(min-width:700px){.pass{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:2rem;padding:1.25rem 1.5rem}.pass .side{display:grid;gap:1rem;align-content:end}}
+@media(min-width:1200px){.pass{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 14rem}.pass .side{display:contents}.pass .meters{align-content:center;gap:1.25rem}.pass .acts{grid-template-columns:1fr;align-self:center}}
+
+/* vuoto */
+.pass.empty{background:#fff;color:var(--blu-950);border:1px dashed var(--blu-250)}
+.pass.empty .k{color:var(--grigio)}.pass.empty .meta{color:var(--grigio)}
+.done{display:flex;align-items:center;gap:.75rem;padding:.875rem}
+.done .ico{--c:var(--verde);--c50:var(--verde-50)}
+
+/* ── griglia ── */
+.grid{display:grid;gap:var(--gap)}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.tile{display:flex;flex-direction:column;gap:.5rem;padding:.75rem .875rem;min-height:6.5rem}
+.tile .h{display:flex;align-items:center;gap:.5rem;font-weight:650}
+.tile .h .ico{width:2rem;height:2rem;border-radius:.6rem}
+.tile b{font-size:1.625rem;line-height:1;margin-top:auto}
+.tile small{color:var(--grigio);font-size:.8125rem}
+.tiles{display:none!important}
+@media(min-width:700px){
+  .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+}
+@media(min-width:1200px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr)}}
+
+/* ── pannello «Altro» ── */
+.scrim{position:fixed;inset:0;background:oklch(25% 0.038 228 / .38);z-index:20;display:none}
+.drawer{position:fixed;z-index:21;background:#fff;display:none;flex-direction:column}
+body.open .scrim,body.open .drawer{display:flex}
+.drawer{left:0;right:0;bottom:0;max-height:88vh;border-radius:1.25rem 1.25rem 0 0;padding:.5rem 1rem 1.75rem;overflow:auto}
+.drawer .grab{width:2.75rem;height:.3125rem;border-radius:99px;background:var(--blu-250);flex:none;align-self:center;margin-bottom:.5rem}
+.drawer header{display:flex;align-items:center;gap:.5rem;padding:.25rem 0 .75rem}
+.drawer header h2{margin:0;font-size:1.25rem;flex:1}
+.x{width:2.75rem;height:2.75rem;border-radius:.75rem;display:flex;align-items:center;justify-content:center;background:var(--blu-100);color:var(--blu-950)}
+.drawer section{margin-bottom:1rem}
+.drawer .card{border-color:var(--blu-150)}
+.drawer .row.out{color:var(--blu-700)}
+@media(min-width:700px){
+  .drawer{left:auto;top:0;bottom:0;right:0;width:min(24rem,92vw);max-height:none;border-radius:1.25rem 0 0 1.25rem;padding:1rem 1.25rem}
+  .drawer .grab{display:none}
+}
+.who{display:flex;align-items:center;gap:.75rem;padding:.75rem .875rem;border-bottom:1px solid var(--blu-150)}
+.who .av{width:2.5rem;height:2.5rem;border-radius:50%;background:var(--adm-900);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.who small{display:block;color:var(--grigio);font-size:.8125rem}
+
+/* selettore stati (non fa parte del disegno) */
+.pick{position:fixed;top:.5rem;right:.5rem;z-index:30;display:flex;gap:.25rem;background:var(--blu-950);padding:.25rem;border-radius:.6rem;font:700 11px ui-monospace,Menlo,monospace}
+.pick a{color:#fff;padding:.2rem .5rem;border-radius:.4rem}.pick a.on{background:var(--arancio-pieno)}
+body.shot .pick{display:none}
+body.shot .tabs{position:absolute;bottom:auto;top:calc(var(--shot-h,100vh) - 4.4rem)}
+</style>
+</head>
+<body>
+<nav class="pick"><a href="#pieno">pieno</a><a href="#altro">altro aperto</a><a href="#vuoto">vuoto</a></nav>
+<div class="app"><div id="rail"></div><main class="main" id="main"></main></div>
+<div id="tabs"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dr-t"></aside>
+<script>
+const I = {
+  plus:'<path d="M5 12h14M12 5v14"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  book:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  cloche:'<path d="M3 18h18"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 11V9M10.5 9h3"/><path d="M4 21h16"/>',
+  bag:'<path d="M5 10h14l-1.2 9.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8Z"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/><path d="m15.5 6.5 4-4.5"/>',
+  tags:'<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  star:'<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  idcard:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  upload:'<path d="M12 3v12M7 8l5-5 5 5M5 21h14"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 16V11M12 16V7M17 16v-3"/>',
+  chef:'<path d="M6 13.9A4 4 0 0 1 6.5 6a5.5 5.5 0 0 1 11 0 4 4 0 0 1 .5 7.9V20H6z"/><path d="M6 17h12"/>',
+  eyeoff:'<path d="M2 12s3.5-7 10-7c2 0 3.8.7 5.3 1.7M22 12s-3.5 7-10 7c-2 0-3.8-.7-5.3-1.7"/><path d="m3 3 18 18"/>',
+  heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  pot:'<path d="M4 11h16"/><path d="M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6"/><path d="M2 13h3M19 13h3"/><path d="M7 11a5 3 0 0 1 10 0"/>',
+  dup:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+};
+const ic = (n, s, cls = "") => `<svg class="i${s ? " s" : ""}${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const chev = ic("chev", 1, "chev");
+const LOGO = '<svg viewBox="0 0 120 40" aria-label="AN10"><g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 34 16 6l12 28M9 23h14"/><path d="M36 34V6l18 28V6"/><path d="M64 13l7-7v28"/><ellipse cx="96" cy="20" rx="12" ry="14"/></g></svg>';
+const CV = {ricette:"--c:var(--area-ricette);--c50:var(--area-ricette-50)",menu:"--c:var(--area-menu);--c50:var(--area-menu-50)",ingr:"--c:var(--area-ingr);--c50:var(--area-ingr-50)",voc:"--c:var(--area-voc);--c50:var(--area-voc-50)",gold:"--c:var(--giallo-ink);--c50:var(--oro-50)",adm:"--c:var(--adm-900);--c50:var(--adm-100)"};
+
+// ── dati verosimili (numeri della produzione di novembre) ──
+const ARCH = [
+  {t:"Ricette",i:"book",c:"ricette",n:"224",m:"12 non pronte"},
+  {t:"Menù",i:"cloche",c:"menu",n:"7",m:"1 in programma"},
+  {t:"Ingredienti",i:"bag",c:"ingr",n:"1154",m:"nel catalogo"},
+];
+const TODO = [
+  {t:"Menù senza foglio ospiti",m:"Pranzo di Santo Stefano · 26 dicembre",i:"cloche",c:"menu",n:1},
+  {t:"Ricette non pronte",m:"la più vecchia: Pane con i ciccioli",i:"eyeoff",c:"ricette",n:12},
+  {t:"Ingredienti forse doppi",m:"«Farina 00» e «farina tipo 00»: da unire in uno",i:"dup",c:"ingr",n:5},
+];
+const NEWS = [
+  {v:"9",nw:1,t:"Pizza margherita",w:"Giulia · Cena di Pizza",c:"«Impasto leggerissimo, la rifarei domani»",h:"2 h"},
+  {v:"10",nw:1,t:"Tiramisù",w:"Marco · Cena di Pizza",c:"",h:"2 h"},
+  {v:"7",nw:1,t:"Calzone fritto",w:"Ospite senza nome · Cena di Pizza",c:"«Un filo unto, ma buono»",h:"ieri"},
+  {pot:1,t:"Hai cucinato la Focaccia barese",w:"terza volta questo mese",h:"3 gg"},
+];
+
+const head = () => `<div class="logo">${LOGO}</div>
+<div class="head"><div class="t"><h1>Gestione <span class="admtag">admin</span></h1><p>Ciao chef · venerdì 29 novembre</p></div>
+  <div class="acts"><div class="create"><a class="b pri" href="#">${ic("plus",1)} Nuova ricetta</a><a class="b sec" href="#">${ic("plus",1)} Nuovo menù</a></div>
+  <button class="b ton altro" onclick="location.hash='altro'" aria-haspopup="dialog">${ic("grid",1)}<span>Altro<small>categorie, utenti, profilo</small></span></button></div></div>
+<div class="create"><a class="b pri" href="#">${ic("plus",1)} Nuova ricetta</a><a class="b sec" href="#">${ic("plus",1)} Nuovo menù</a></div>`;
+
+const pass = () => `<section class="pass" aria-labelledby="pass-t">
+  <div><p class="k">Prossimo servizio</p><h2 id="pass-t">Cena di Natale B8T</h2>
+    <p class="meta">giovedì 5 dicembre · ore 20:00 · 12 persone · 8 piatti</p>
+    <div class="clock"><b class="num">6</b><span>giorni<strong>si inizia mercoledì 4 alle 15:30</strong></span></div></div>
+  <div class="side"><div class="meters">
+      <div class="meter" style="--p:40%"><small>Spesa fatta</small><b class="num">12 di 30</b><i></i></div>
+      <div class="meter" style="--p:75%"><small>Ricette pronte</small><b class="num">6 di 8</b><i></i></div>
+    </div>
+    <div class="acts"><a class="b onblue" href="#">${ic("pot",1)} Modalità cucina</a><a class="b ghostblue" href="#">${ic("bag",1)} Lista spesa</a></div></div>
+  <p class="next">${ic("cal",1)} <span>Poi: <b>Pranzo di Santo Stefano</b> · 26 dic</span><a href="#">Menù ${ic("chev",1)}</a></p>
+</section>`;
+
+const passEmpty = () => `<section class="pass empty"><div><p class="k">Prossimo servizio</p><h2>Nessun menù in programma</h2><p class="meta">Dai una data a un menù e qui vedrai conto alla rovescia, spesa e modalità cucina.</p></div>
+  <div class="side" style="align-content:end"><div class="acts"><a class="b sec" href="#">${ic("cloche",1)} Scegli un menù</a></div></div></section>`;
+
+const todo = (empty) => `<section aria-labelledby="todo-t"><h2 class="cap" id="todo-t">Da fare</h2>${empty
+  ? `<div class="card done"><span class="ico">${ic("check")}</span><div><b>Tutto in ordine</b><p style="color:var(--grigio);font-size:.8125rem">Niente recensioni da leggere né ricette da finire.</p></div></div>`
+  : `<div class="card list">${TODO.map(d => `<a class="row" href="#" style="${CV[d.c]}"><span class="ico">${ic(d.i,1)}</span><span class="t"><b>${d.t}</b><small>${d.m}</small></span><span class="count num" aria-label="${d.n}">${d.n}</span>${chev}</a>`).join("")}</div>`}</section>`;
+
+const news = (empty) => `<section aria-labelledby="news-t"><h2 class="cap" id="news-t">Novità ${empty ? "" : `<span class="newpill">3 recensioni nuove</span><a href="#">Tutte ${ic("chev",1)}</a>`}</h2><div class="card list">${(empty ? NEWS.slice(3) : NEWS).map(n => `<div class="row${n.nw ? " nw" : ""}" style="align-items:flex-start">${n.pot ? `<span class="ico" style="${CV.ricette}">${ic("pot",1)}</span>` : `<span class="gold num" aria-label="voto ${n.v}">${n.v}</span>`}<div class="t"><b>${n.t}</b><small>${n.w}</small>${n.c ? `<p class="quote">${n.c}</p>` : ""}</div><span class="when">${n.nw ? `<span class="nwdot" aria-label="nuova"></span>` : ""}${n.h}</span></div>`).join("")}</div></section>`;
+
+const archive = (empty) => `<section aria-labelledby="arch-t"><h2 class="cap" id="arch-t">Archivio</h2>
+  <div class="card list arch-rows">${ARCH.map(s => `<a class="row" href="#" style="${CV[s.c]}"><span class="ico">${ic(s.i,1)}</span><span class="t"><b>${s.t}</b><small>${empty && s.t==="Menù" ? "nessuno in programma" : s.m}</small></span><span class="num" style="font-weight:700;color:var(--blu-800)">${s.n}</span>${chev}</a>`).join("")}</div>
+  <div class="tiles">${ARCH.map(s => `<a class="card tile" href="#" style="${CV[s.c]}"><span class="h"><span class="ico">${ic(s.i,1)}</span>${s.t}</span><b class="num">${s.n}</b><small>${s.m}</small></a>`).join("")}</div></section>`;
+
+const page = (empty) => `${head()}${empty ? passEmpty() : pass()}
+<div class="grid">
+  <div class="col">${todo(empty)}${innerWidth >= 700 && innerWidth < 1200 ? archive(empty) : ""}</div>
+  <div class="col">${news(empty)}</div>
+  ${innerWidth < 700 || innerWidth >= 1200 ? `<div class="col">${archive(empty)}</div>` : ""}
+</div>`;
+
+const drawer = () => `<span class="grab"></span>
+<header><h2 id="dr-t">Altro</h2><button class="x" onclick="location.hash='pieno'" aria-label="Chiudi">${ic("x")}</button></header>
+<section><h3 class="cap">Contenuti</h3><div class="card list">
+  <a class="row" href="#" style="${CV.voc}"><span class="ico">${ic("tags",1)}</span><span class="t"><b>Categorie e tag</b><small>15 categorie · 100 tag</small></span>${chev}</a>
+  <a class="row" href="#" style="${CV.adm}"><span class="ico">${ic("chart",1)}</span><span class="t"><b>Statistiche</b><small>cotture, ingredienti, categorie</small></span>${chev}</a>
+  <a class="row" href="#" style="${CV.adm}"><span class="ico">${ic("upload",1)}</span><span class="t"><b>Importa ricette</b><small>da un file JSON</small></span>${chev}</a></div></section>
+<section><h3 class="cap">Persone e sito</h3><div class="card list">
+  <a class="row" href="#" style="${CV.adm}"><span class="ico">${ic("users",1)}</span><span class="t"><b>Utenti</b><small>3 account · 1 superadmin</small></span>${chev}</a>
+  <a class="row" href="#" style="${CV.adm}"><span class="ico">${ic("idcard",1)}</span><span class="t"><b>Aspetto del sito</b><small>cosa mostrano le card a tutti</small></span>${chev}</a></div></section>
+<section><h3 class="cap">Tu</h3><div class="card list">
+  <div class="who"><span class="av">${ic("chef")}</span><div><small>Sei entrato come</small><b>chef</b></div></div>
+  <a class="row" href="#" style="${CV.adm}"><span class="ico">${ic("user",1)}</span><span class="t"><b>Profilo e password</b></span>${chev}</a>
+  <a class="row" href="#" style="${CV.adm}"><span class="ico">${ic("gear",1)}</span><span class="t"><b>Impostazioni</b><small>di questo dispositivo</small></span>${chev}</a>
+  <a class="row out" href="#"><span class="ico">${ic("out",1)}</span><span class="t"><b>Esci</b></span></a></div></section>`;
+
+const navItems = [["book","Ricette"],["cloche","Menù"],["search","Cerca"],["heart","Preferiti"],["chef","chef"]];
+document.getElementById("tabs").innerHTML = `<nav class="tabs">${navItems.map(([i,t],k)=>k===2?`<a href="#" class="lens"><svg class="hump" viewBox="0 0 92 14" preserveAspectRatio="none"><path d="M0 14 C20 14 25 0 46 0 C67 0 72 14 92 14 Z" fill="currentColor"/></svg>${ic(i)}${t}</a>`:`<a href="#" class="${k===4?"on":""}"${k===4?' aria-current="page"':""}>${ic(i)}${t}</a>`).join("")}</nav>`;
+document.getElementById("rail").innerHTML = `<nav class="rail"><a href="#" class="lens">${ic("search")}Cerca</a>${navItems.filter((_,k)=>k!==2).map(([i,t],k)=>`<a href="#" class="${k===3?"on end":""}"${k===3?' aria-current="page"':""}>${ic(i)}${t}</a>`).join("")}</nav>`;
+document.getElementById("drawer").innerHTML = drawer();
+document.getElementById("scrim").onclick = () => location.hash = "pieno";
+function render(){
+  const v = (location.hash || "#pieno").slice(1);
+  document.getElementById("main").innerHTML = page(v === "vuoto");
+  const open = v === "altro";
+  document.body.classList.toggle("open", open);
+  document.querySelector(".app").inert = open; document.getElementById("tabs").inert = open;
+  if (open) document.querySelector("#drawer .x").focus();
+  document.querySelectorAll(".pick a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
+  if (new URLSearchParams(location.search).has("shot")) { document.body.classList.add("shot"); document.body.style.setProperty("--shot-h", document.documentElement.scrollHeight + "px"); }
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && location.hash === "#altro") location.hash = "pieno"; });
+addEventListener("hashchange", render); addEventListener("resize", render); render();
+</script>
+</body>
+</html>
