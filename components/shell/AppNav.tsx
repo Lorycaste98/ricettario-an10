@@ -149,18 +149,17 @@ function Badge({ n }: { n?: number }) {
 
 /**
  * Riquadro arancio della voce attiva: uno per barra, scivola da una voce all'altra.
- * `egg` = «Cerca» nella barra in basso: un **uovo** più stretto della voce, che lascia un filo di
- * blu ai lati come le altre voci (il riquadro pieno riempiva tutta la collinetta). Il raggio sta in
- * `style`: così `layoutId` lo trasforma da riquadro a uovo durante lo scivolamento.
+ * `dome` = «Cerca» nella barra in basso: angoli in basso come le altre voci, lati dritti e solo la
+ * cima curva come la collinetta. Il raggio sta in `style`: così `layoutId` lo trasforma scivolando.
  */
-function ActiveBox({ id, egg = false }: { id: string; egg?: boolean }) {
+function ActiveBox({ id, dome = false }: { id: string; dome?: boolean }) {
   const reduce = useReducedMotion();
   return (
     <motion.span
       layoutId={id}
       aria-hidden
-      className={clsx("absolute bg-arancio-pieno", egg ? "inset-x-2 -top-0.5 bottom-0" : "inset-0")}
-      style={{ borderRadius: egg ? "50% 50% 50% 50% / 58% 58% 42% 42%" : "0.75rem" }}
+      className="absolute inset-0 bg-arancio-pieno"
+      style={{ borderRadius: dome ? "50% 50% 12px 12px / 26px 26px 12px 12px" : "12px" }}
       transition={reduce ? { duration: 0 } : { duration: 0.22, ease: [0.2, 0, 0, 1] }}
     />
   );
@@ -237,7 +236,7 @@ export function NavSearchItem({ variant, tone, on }: { variant: Variant; tone: N
     >
       {variant === "tab" && <Hump tone={tone} />}
       <span className={clsx(s.box, variant === "tab" ? "-mt-[1.125rem]" : "mb-1", on ? "font-bold text-white" : clsx(t.ink, t.hover))}>
-        {on && <ActiveBox id={`nav-active-${variant}`} egg={variant === "tab"} />}
+        {on && <ActiveBox id={`nav-active-${variant}`} dome={variant === "tab"} />}
         {/* la lente si appoggia in basso: la scritta resta allineata a quelle delle altre voci */}
         <span className={clsx("relative flex w-full items-end justify-center", variant === "tab" ? "h-[2.5rem]" : "h-[3.25rem]")}>
           {/* misura in linea: la regola `[&_svg]:size-…` delle voci la rimpicciolirebbe come le altre icone */}

@@ -16,6 +16,7 @@ import {
 import { useRecipeProgress } from "@/lib/recipe-progress";
 import { motion, useIsPresent } from "motion/react";
 import Link from "next/link";
+import Image from "next/image";
 import { ClocheIcon, PotIcon } from "@/components/icons";
 import { An10LogoAnimated } from "@/components/brand/An10LogoAnimated";
 
@@ -73,7 +74,11 @@ function Ticket({ recipe, timers, now }: { recipe: CookingRecipe; timers: Cookin
         border
       )}
     >
-      <span className="min-w-0 flex-1">
+      {/* stretta: con la foto si vede solo la foto (il nome resta nell'aria-label) */}
+      {recipe.photo && (
+        <Image src={recipe.photo} alt="" width={136} height={64} sizes="136px" className="h-[2lh] w-full rounded-[0.375rem] object-cover text-[0.75rem] leading-tight @min-[620px]:hidden" />
+      )}
+      <span className={clsx("min-w-0 flex-1", recipe.photo && "hidden @min-[620px]:block")}>
         <span className="line-clamp-2 min-h-[2lh] text-[0.75rem] leading-tight font-bold @min-[620px]:line-clamp-1 @min-[620px]:min-h-0 @min-[620px]:text-[0.8125rem] @min-[620px]:leading-snug">
           {recipe.name}
         </span>
@@ -189,16 +194,16 @@ export function CookingRow({ sticky = true, animate = false }: { sticky?: boolea
             if (!g.menu) return tickets;
             // ricette di un menù: insieme, dietro l'etichetta del menù (porta alla modalità cucina)
             return (
-              <div key={`menu-${g.menu.id}`} className="ticket-in flex shrink-0 items-stretch gap-1.5 rounded-[0.75rem] bg-blu-700 p-1">
+              <div key={`menu-${g.menu.id}`} className="ticket-in flex shrink-0 flex-col gap-0.5 rounded-[0.75rem] bg-blu-700 px-1 pt-0.5 pb-1">
                 <Link
                   href={`/menu/${g.menu.id}/cucina`}
                   aria-label={`Menù ${g.menu.name}: apri la modalità cucina`}
-                  className="flex w-[3.75rem] shrink-0 flex-col justify-center gap-0.5 px-1 text-white @min-[620px]:w-[4.75rem]"
+                  className="flex max-w-0 min-w-full items-center gap-1 px-1 text-white"
                 >
-                  <ClocheIcon className="size-4" aria-hidden />
-                  <span className="line-clamp-2 text-[0.6875rem] leading-tight font-bold">{g.menu.name}</span>
+                  <ClocheIcon className="size-3.5 shrink-0" aria-hidden />
+                  <span className="truncate text-[0.6875rem] leading-tight font-bold">{g.menu.name}</span>
                 </Link>
-                {tickets}
+                <div className="flex gap-1.5">{tickets}</div>
               </div>
             );
           })}

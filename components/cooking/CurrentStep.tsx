@@ -9,7 +9,7 @@ import { formatMinutes, type StepKind } from "@/lib/types";
  * grande, sotto «Ti servono» e le azioni (timer + «Fatto»). Unico per dettaglio ricetta
  * (`RecipeProcedure`), modalità cucina (`MenuCookMode`) e pannello «Sto cucinando» (`CookingDock`).
  * `tags` = etichette in più accanto al tipo (es. «inizia alle 19:20»); `size="sm"` per le card
- * affiancate e il pannello, dove il testo grande ruberebbe troppo spazio.
+ * affiancate, `"xs"` per il pannello «Sto cucinando», dove il testo grande ruberebbe troppo spazio.
  */
 export function CurrentStep({
   n,
@@ -34,7 +34,7 @@ export function CurrentStep({
   /** nota sotto il testo (es. «Prossimo passo alle 19:40») */
   footer?: ReactNode;
   actions?: ReactNode;
-  size?: "lg" | "sm";
+  size?: "lg" | "sm" | "xs";
   as?: "div" | "li";
   className?: string;
 }) {
@@ -52,7 +52,7 @@ export function CurrentStep({
         <p
           className={clsx(
             "min-w-0 leading-snug whitespace-pre-line [overflow-wrap:anywhere]",
-            size === "lg" ? "text-(length:--fs-step)" : "text-[1.0625rem]"
+            size === "lg" ? "text-(length:--fs-step)" : size === "sm" ? "text-[1.0625rem]" : "text-[0.9375rem]"
           )}
         >
           {text}

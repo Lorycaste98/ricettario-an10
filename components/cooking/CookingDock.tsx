@@ -372,7 +372,7 @@ function CookingRecipeCard({
       ) : (
         step && (
           <CurrentStep
-            size="sm"
+            size="xs"
             n={current + 1}
             kind={toStepKind(step.kind)}
             mins={step.mins}
