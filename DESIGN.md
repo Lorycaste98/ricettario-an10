@@ -19,7 +19,7 @@ colors:
   testo-su-cornice: "oklch(92.3% 0.027 221)"
   testo-tenue-su-cornice: "oklch(80% 0.05 223)"
   arancio-azione: "oklch(64.4% 0.192 41.7)"
-  arancio-pieno: "oklch(59% 0.19 41.7)"
+  arancio-pieno: "oklch(57.5% 0.19 41.7)"
   arancio-scuro: "oklch(54% 0.172 41.6)"
   arancio-velo: "oklch(96.7% 0.019 55)"
   giallo-tempo: "oklch(96.1% 0.068 96.6)"
@@ -346,7 +346,7 @@ Il blu `#0A7EA4` del logo (`oklch(55.5% 0.107 228.5)`) è il colore principale, 
 **Colori di area** (16/11/2026, elemento 13.2): ricette = blu del logo, menù = prugna, ingredienti = oliva, categorie e tag = ocra (`--area-*` in `tokens.css`). Servono solo a riconoscere un'area: bordo superiore e icona delle scorciatoie, icone della dashboard e della sotto-navigazione di Gestione, filo laterale delle schede menù. **Mai** come sfondo pieno e mai per indicare uno stato.
 
 Colori secondari, ereditati dallo stile originale, con un **solo significato ciascuno**:
-- **Arancio** `#E8590C` (1.9) = l'azione principale della schermata e le quantità. Una sola azione arancio per zona. I **fondi** arancio con testo bianco (bottoni, voce attiva) usano l'`arancio-pieno` un po' più scuro (`oklch(59% 0.19 41.7)`, fase 8, contrasto 4.45:1); le quantità restano nell'arancio pieno di sempre.
+- **Arancio** `#E8590C` (1.9) = l'azione principale della schermata e le quantità. Una sola azione arancio per zona. I **fondi** arancio con testo bianco (bottoni, voce attiva) usano l'`arancio-pieno` un po' più scuro (`oklch(57.5% 0.19 41.7)`: in fase 8 era 59% = 4.45:1, scurito il 30/11/2026 per arrivare a 4.74:1, sopra il minimo AA di 4.5); le quantità restano nell'arancio pieno di sempre.
 - **Giallo** `#FFF3BF`/`#FFD43B` (1.10) = tempo: timer, attese. Su fondo chiaro il numero del timer è **ambra** `#9A5B00` (1.11).
 - **Verde** (1.12, `oklch(49% 0.106 154)` dalla fase 8 per il contrasto su `verde-50`) = fatto / comprato / pronto.
 - **Rosa** `#C2255C` (1.13) = elimina, errori, timer finiti.
