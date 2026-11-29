@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { clsx } from "clsx";
 import {
   finishedCount,
@@ -46,36 +46,90 @@ function TimerText({ timer, now, className }: { timer: CookingTimer | undefined;
   return <span className={clsx("tabular font-bold", className)}>{formatCountdown(remainingMs(timer, now))}</span>;
 }
 
-/** 8.4 · scheda di una ricetta in corso: nome in evidenza, sotto il passo corrente; a destra il timer */
+/**
+ * 8.4 · scheda di una ricetta in corso. Due misure, decise dalla larghezza della cornice:
+ * - **stretta** (telefono, contenitore < 620px): scheda piccola, nome su due righe (si riconosce la
+ *   ricetta) e sotto una barretta dei passi fatti con «N/M» o il timer: ne stanno quasi tre in vista;
+ * - **larga**: nome, «N/M · passo» sotto, timer a destra.
+ */
 function Ticket({ recipe, timers, now }: { recipe: CookingRecipe; timers: CookingTimer[]; now: number }) {
   const [done] = useRecipeProgress(recipe.recipeId, recipe.steps.length);
+  const total = recipe.steps.length;
   const current = recipe.steps.findIndex((_, i) => !done.has(i));
   const step = current >= 0 ? recipe.steps[current] : undefined;
+  const doneCount = recipe.steps.filter((_, i) => done.has(i)).length;
   const timer = pickTimer(timers);
   const border = !step ? "border-l-verde" : step.kind === "WAIT" ? "border-l-giallo-400" : step.kind === "COOK" ? "border-l-arancio" : "border-l-blu-300";
   return (
     <button
       type="button"
       onClick={openCookingDock}
+      aria-label={`${recipe.name}: ${total === 0 ? "nessuna procedura" : step ? `passo ${current + 1} di ${total}` : "tutti i passi fatti"}`}
       className={clsx(
-        // stretta: due schede quasi intere in vista, la terza si intravede (si capisce che scorre)
-        "ticket-in flex w-[clamp(9.5rem,42cqi,17rem)] shrink-0 items-center gap-2 rounded-[0.625rem] border-l-4 bg-white px-2.5 py-1.5 text-left text-blu-950 hover:bg-blu-50",
+        "ticket-in flex shrink-0 rounded-[0.625rem] border-l-4 bg-white text-left text-blu-950 hover:bg-blu-50",
+        "w-[clamp(5.75rem,25cqi,8.5rem)] flex-col gap-1 px-2 py-1",
+        // larga: due schede quasi intere in vista, la terza si intravede
+        "@min-[620px]:w-[clamp(9.5rem,42cqi,17rem)] @min-[620px]:flex-row @min-[620px]:items-center @min-[620px]:gap-2 @min-[620px]:px-2.5 @min-[620px]:py-1.5",
         border
       )}
     >
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[0.8125rem] leading-snug font-bold">{recipe.name}</span>
-        <span className="block truncate text-[0.6875rem] leading-snug text-grigio">
-          {recipe.steps.length === 0
-            ? "Nessuna procedura"
-            : step
-              ? `${current + 1}/${recipe.steps.length} · ${step.text}`
-              : "Tutti i passi fatti"}
+        <span className="line-clamp-2 min-h-[2lh] text-[0.75rem] leading-tight font-bold @min-[620px]:line-clamp-1 @min-[620px]:min-h-0 @min-[620px]:text-[0.8125rem] @min-[620px]:leading-snug">
+          {recipe.name}
+        </span>
+        <span className="hidden truncate text-[0.6875rem] leading-snug text-grigio @min-[620px]:block">
+          {total === 0 ? "Nessuna procedura" : step ? `${current + 1}/${total} · ${step.text}` : "Tutti i passi fatti"}
         </span>
       </span>
-      <TimerText timer={timer} now={now} className="text-[0.875rem] text-ambra" />
+      {/* stretta: barretta dei passi + timer (o N/M) */}
+      <span aria-hidden className="flex items-center gap-1.5 @min-[620px]:hidden">
+        {total > 0 && (
+          <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-blu-100">
+            <span className={clsx("block h-full rounded-full", step ? "bg-blu-600" : "bg-verde")} style={{ width: `${(doneCount / total) * 100}%` }} />
+          </span>
+        )}
+        {timer ? (
+          <TimerText timer={timer} now={now} className="text-[0.6875rem] leading-none text-ambra" />
+        ) : (
+          total > 0 && <span className="tabular text-[0.625rem] leading-none text-grigio">{step ? `${current + 1}/${total}` : "fatto"}</span>
+        )}
+      </span>
+      <TimerText timer={timer} now={now} className="hidden text-[0.875rem] text-ambra @min-[620px]:inline" />
     </button>
   );
+}
+
+/**
+ * Scorrimento delle schede con le **sfumature ai lati**: a destra finché ci sono altre schede
+ * oltre il bordo, a sinistra quando si è scorso. Così si capisce che la fila continua.
+ */
+function useScrollEdges(count: number) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  useEffect(() => {
+    if (!el) return;
+    const update = () => {
+      const start = el.scrollLeft > 4;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setEdges((p) => (p.start === start && p.end === end ? p : { start, end }));
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [el, count]);
+  const fade = "2.25rem";
+  const mask =
+    edges.start || edges.end
+      ? `linear-gradient(to right, ${edges.start ? `transparent, #000 ${fade}` : "#000"}, ${edges.end ? `#000 calc(100% - ${fade}), transparent` : "#000"})`
+      : undefined;
+  const style: CSSProperties | undefined = mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined;
+  return [setEl, style] as const;
 }
 
 /**
@@ -92,6 +146,7 @@ function Ticket({ recipe, timers, now }: { recipe: CookingRecipe; timers: Cookin
 export function CookingRow({ sticky = true, animate = false }: { sticky?: boolean; animate?: boolean }) {
   const { recipes, now, finished, session } = useCookingData();
   const present = useIsPresent();
+  const [scrollerEl, scrollerFade] = useScrollEdges(recipes.length);
   return (
     <motion.div
       // all'apertura della pagina (animate falso) compare e sparisce senza animazioni
@@ -109,7 +164,7 @@ export function CookingRow({ sticky = true, animate = false }: { sticky?: boolea
         <An10LogoAnimated
           title="Ricettario AN10"
           play={!present ? (animate ? "out" : "still") : animate ? "in" : "still"}
-          className="h-6 w-auto shrink-0 text-white"
+          className="h-5 w-auto shrink-0 text-white @min-[620px]:h-6"
         />
         <button
           type="button"
@@ -126,7 +181,7 @@ export function CookingRow({ sticky = true, animate = false }: { sticky?: boolea
             </span>
           )}
         </button>
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto pr-(--pad) [scrollbar-width:none]">
+        <div ref={scrollerEl} style={scrollerFade} className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pr-(--pad) [scrollbar-width:none]">
           {groupByMenu(recipes).map((g) => {
             const tickets = g.recipes.map((r) => (
               <Ticket key={r.recipeId} recipe={r} timers={session.timers.filter((t) => t.recipeId === r.recipeId)} now={now} />
@@ -138,7 +193,7 @@ export function CookingRow({ sticky = true, animate = false }: { sticky?: boolea
                 <Link
                   href={`/menu/${g.menu.id}/cucina`}
                   aria-label={`Menù ${g.menu.name}: apri la modalità cucina`}
-                  className="flex w-[4.75rem] shrink-0 flex-col justify-center gap-0.5 px-1 text-white"
+                  className="flex w-[3.75rem] shrink-0 flex-col justify-center gap-0.5 px-1 text-white @min-[620px]:w-[4.75rem]"
                 >
                   <ClocheIcon className="size-4" aria-hidden />
                   <span className="line-clamp-2 text-[0.6875rem] leading-tight font-bold">{g.menu.name}</span>
