@@ -6,7 +6,6 @@ import { clsx } from "clsx";
 import { Field, TextInput, TextArea } from "@/components/ds/Field";
 import { Button } from "@/components/ds/Button";
 import { Chip, RatingInput } from "@/components/ds/Controls";
-import { An10Logo } from "@/components/brand/An10Logo";
 import { FormError } from "@/components/admin/FormParts";
 
 /**
@@ -117,19 +116,23 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
         </Field>
       </div>
 
+      <p className="flex justify-between px-1 pt-1 text-[0.75rem] text-grigio">
+        <span>1 = non mi è piaciuto</span>
+        <span>10 = memorabile</span>
+      </p>
+
       <ul className="flex flex-col gap-2.5">
         {recipes.map((recipe) => {
           const entry = entryFor(recipe.id);
           return (
             <li key={recipe.id} className={clsx(cardCls, "flex flex-col gap-2.5", entry.skipped && "bg-blu-50")}>
-              <div className="flex items-center gap-2.5">
-                <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[0.625rem] bg-blu-100 text-blu-600">
-                  {recipe.photo ? (
+              <div className="flex min-h-10 items-center gap-2.5">
+                {/* solo con la foto: il «10» segnaposto, su una pagina di voti, sembrava un voto già dato */}
+                {recipe.photo && (
+                  <div className="relative size-10 shrink-0 overflow-hidden rounded-[0.625rem] bg-blu-100">
                     <Image src={recipe.photo} alt="" fill className={clsx("object-cover", entry.skipped && "grayscale")} sizes="40px" />
-                  ) : (
-                    <An10Logo variant="simbolo" title="" className="size-6" />
-                  )}
-                </div>
+                  </div>
+                )}
                 <h2 className={clsx("line-clamp-2 min-w-0 flex-1 text-[0.9375rem] leading-snug font-bold", entry.skipped ? "text-grigio" : "text-blu-950")}>
                   {recipe.name}
                 </h2>
@@ -178,7 +181,7 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
 
       {/* fondo fisso: il bottone d'invio resta sempre a portata di pollice */}
       <div
-        className="sticky bottom-0 -mx-4 mt-1 bg-linear-to-t from-blu-50 from-70% to-transparent px-4 pt-4"
+        className="sticky bottom-0 -mx-3 mt-1 bg-linear-to-t from-blu-50 from-70% to-transparent px-3 pt-4"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
       >
         <Button type="submit" size="lg" loading={submitting} className="w-full">

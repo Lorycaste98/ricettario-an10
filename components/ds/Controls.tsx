@@ -261,7 +261,7 @@ export function Chip({
  * 4.12 · voto 1-10 a bottoni (ospiti e «il mio voto»).
  * `variant="bar"` (pagina pubblica `/recensisci`, 29/11/2026): **barra unica** di dieci segmenti
  * uniti che riempie la larghezza disponibile senza minimi (i dieci bottoni separati uscivano dalla
- * scheda sotto i ~390px); i numeri fino al voto si tingono d'arancio chiaro, il voto è pieno e fa un
+ * scheda sotto i ~390px); i numeri fino al voto si tingono d'arancio chiaro, il voto è pieno (`arancio-scuro`: col bianco a 15px l'`arancio-pieno` non passava AA) e fa un
  * piccolo salto (`.rating-pop`). Alta 44px: toccabile anche da segmenti stretti.
  */
 export function RatingInput({
@@ -291,7 +291,7 @@ export function RatingInput({
               className={clsx(
                 "tabular relative h-11 min-w-0 text-[0.9375rem] font-bold transition-colors not-first:border-l focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/35 focus-visible:ring-inset",
                 on
-                  ? "border-arancio-pieno bg-arancio-pieno text-white"
+                  ? "border-arancio-scuro bg-arancio-scuro text-white"
                   : below
                     ? "border-arancio-200 bg-arancio-50 text-arancio-scuro"
                     : "border-blu-150 text-blu-950 hover:bg-blu-100"

@@ -35,7 +35,7 @@ export default async function RecensisciMenuPage({ params }: Params) {
   return (
     <div className="ds min-h-dvh bg-blu-50 text-blu-950">
       <ReviewPageHeader name={menu.name} />
-      <div className="mx-auto w-full max-w-xl px-4 pt-4">
+      <div className="mx-auto w-full max-w-xl px-3 pt-4">
         <MenuReviewForm token={token} recipes={recipes} />
       </div>
     </div>

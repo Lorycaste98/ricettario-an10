@@ -20,7 +20,7 @@ export function ReviewPageHeader({ name, skeleton = false }: { name?: string; sk
         ) : (
           <An10LogoAnimated title="Ricettario AN10" className="h-7 w-auto" />
         )}
-        <p className="mt-2 text-[0.6875rem] font-bold tracking-[0.2em] text-blu-200 uppercase">Vota il menù</p>
+        <p className="mt-2 text-[0.75rem] font-bold tracking-[0.2em] text-blu-200 uppercase">Vota il menù</p>
         {skeleton ? (
           <span className="h-7 w-48 rounded-ctl bg-blu-700" />
         ) : (

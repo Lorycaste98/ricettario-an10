@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hub admin · proposte</title>
+<!--
+  Proposte per il rifacimento dell'hub «dietro le quinte» (/admin), 29/11/2026.
+  Tre direzioni nella stessa pagina: #a «Banco», #b «Pass», #c «Indice».
+  Layout fluido come l'app (D1): sotto i 700px barra in basso, sopra barra laterale.
+  Le foto delle tre misure: 7-hub-{a,b,c}-{iphone,ipad,pc}.png, confronto in 7-hub-admin-confronto.html.
+-->
+<style>
+:root{
+  --blu-950:oklch(25% 0.038 228);--blu-800:oklch(40% 0.075 228);--blu-700:oklch(52% 0.091 228);--blu-600:oklch(55.5% 0.107 228.5);
+  --blu-300:oklch(83.5% 0.062 222);--blu-250:oklch(78.8% 0.041 226);--blu-200:oklch(86% 0.028 226);--blu-150:oklch(91% 0.021 224);
+  --blu-120:oklch(91.7% 0.026 224);--blu-100:oklch(95% 0.017 225);--blu-50:oklch(98% 0.006 224);
+  --grigio:oklch(51% 0.038 226);--grigio-chiaro:oklch(65% 0.034 225);
+  --arancio:oklch(64.4% 0.192 41.7);--arancio-pieno:oklch(59% 0.19 41.7);--arancio-50:oklch(96.7% 0.019 55);
+  --giallo-100:oklch(96.1% 0.068 96.6);--giallo-400:oklch(88.3% 0.165 92);--giallo-ink:oklch(49% 0.1 85);--oro-50:oklch(95% 0.07 95);
+  --verde:oklch(49% 0.106 154);--verde-50:oklch(94% 0.04 154);--rosa:oklch(53.9% 0.193 6.5);--rosa-50:oklch(95% 0.03 6);
+  --adm-900:oklch(27% 0.05 255);--adm-800:oklch(36% 0.06 255);--adm-150:oklch(90% 0.02 255);--adm-100:oklch(94.5% 0.016 255);--adm-50:oklch(97.5% 0.007 255);
+  --area-ricette:oklch(55.5% 0.107 228.5);--area-ricette-50:oklch(95% 0.03 228);--area-menu:oklch(52% 0.13 330);--area-menu-50:oklch(95.5% 0.025 330);
+  --area-ingr:oklch(55% 0.11 135);--area-ingr-50:oklch(95.5% 0.035 135);--area-voc:oklch(58% 0.12 70);--area-voc-50:oklch(96% 0.035 75);
+  --pad:clamp(1rem,2.5vw,1.5rem);--gap:clamp(.75rem,1.6vw,1rem);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--adm-50);color:var(--blu-950);font:15px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+svg.i{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:1rem;height:1rem}
+a{color:inherit;text-decoration:none}
+.app{min-height:100vh;display:flex}
+.main{flex:1;min-width:0;padding:0 var(--pad) 6.5rem}
+@media(min-width:700px){.main{padding-bottom:2rem}}
+
+/* navigazione dietro le quinte (indaco, D9) */
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--adm-900);display:flex;padding:.4rem .25rem 1.4rem;z-index:5}
+.tabs div{flex:1;display:flex;flex-direction:column;align-items:center;gap:.15rem;font-size:.6875rem;color:oklch(85% 0.03 255);position:relative}
+.tabs .on{color:#fff;font-weight:700}
+.tabs .on::before{content:"";position:absolute;inset:-.2rem .5rem;border-radius:.75rem;background:var(--arancio-pieno);z-index:-1}
+.tabs .lens{margin-top:-1.3rem}.tabs .lens svg.i{width:2.1rem;height:2.1rem}
+.tabs .hump{position:absolute;left:50%;top:-.8rem;width:5.75rem;height:.9rem;transform:translateX(-50%);color:var(--adm-900)}
+.rail{display:none}
+@media(min-width:700px){
+  .tabs{display:none}
+  .rail{display:flex;flex-direction:column;align-items:center;gap:.9rem;width:5rem;flex:none;background:var(--adm-900);color:oklch(85% 0.03 255);padding:1rem 0;font-size:.6875rem;position:sticky;top:0;height:100vh}
+  .rail div{display:flex;flex-direction:column;align-items:center;gap:.25rem;position:relative;padding:.3rem .5rem;border-radius:.75rem}
+  .rail .on{background:var(--arancio-pieno);color:#fff;font-weight:700}.rail .end{margin-top:auto}
+  .rail .lens svg{width:2.2rem;height:2.2rem}
+}
+
+/* testata */
+.logo{display:flex;justify-content:center;padding:1.25rem 0 .25rem;color:var(--blu-800)}
+.logo svg{height:1.6rem;width:auto}
+.head{display:flex;align-items:flex-end;gap:.75rem;padding:1rem 0 .875rem;flex-wrap:wrap}
+.head h1{font-size:clamp(1.375rem,2.4vw,1.875rem);line-height:1.15;display:flex;align-items:center;gap:.5rem}
+.head p{color:var(--grigio);font-size:.8125rem}
+.admtag{display:inline-flex;align-items:center;height:1.4rem;padding:0 .55em;border-radius:99px;background:var(--adm-900);color:#fff;font-size:.625rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.cap{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--grigio);font-weight:700;margin:0 0 .5rem}
+
+/* pezzi comuni */
+.card{background:#fff;border:1px solid var(--blu-150);border-radius:1rem;min-width:0}
+.b{height:2.75rem;padding:0 1.05em;border-radius:.75rem;display:inline-flex;align-items:center;justify-content:center;gap:.45em;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.b.pri{background:var(--arancio-pieno);color:#fff}.b.sec{background:#fff;border-color:var(--blu-200);color:var(--blu-950)}.b.gho{color:var(--blu-700);padding:0 .4em;height:auto}
+.b.lg{height:3.25rem;font-size:1rem}
+.ico{width:2.5rem;height:2.5rem;border-radius:.75rem;display:flex;align-items:center;justify-content:center;flex:none;background:var(--c50,var(--adm-100));color:var(--c,var(--adm-900))}
+.ico.sm{width:2rem;height:2rem;border-radius:.6rem}
+.num{font-variant-numeric:tabular-nums}
+.gold{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:50%;background:var(--oro-50);color:var(--giallo-ink);font-weight:800;font-size:.875rem;flex:none}
+.chev{color:var(--grigio-chiaro);margin-left:auto}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:.75rem;padding:.625rem .875rem;min-height:3.25rem;border-bottom:1px solid var(--blu-150)}
+.row:last-child{border:0}
+.row .t{flex:1;min-width:0}.row .t b{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .t small{display:block;color:var(--grigio);font-size:.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n{font-weight:700;color:var(--blu-800)}
+.bars{display:flex;align-items:flex-end;gap:.35rem;height:7rem;border-bottom:1px solid var(--blu-150)}.bars i{flex:1;background:var(--blu-600);border-radius:.3rem .3rem 0 0}.bars i:nth-child(even){background:var(--blu-300)}
+.ax{display:flex;justify-content:space-between;font-size:.6875rem;color:var(--grigio);margin-top:.25rem}
+.panel{padding:.875rem 1rem}.panel h3{font-size:1.0625rem;display:flex;align-items:center;gap:.5rem;margin-bottom:.625rem}.panel h3 .r{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--blu-700)}
+.only-wide{display:none!important}
+@media(min-width:700px){.only-wide{display:block!important}.only-narrow{display:none!important}}
+.only-pc{display:none!important}@media(min-width:1200px){.only-pc{display:flex!important}}
+
+/* ── A · Banco ── */
+.a-create{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.a-create .b{width:100%}
+.a-import{grid-column:1/-1;justify-self:start;font-size:.875rem}
+.todo .row .ico{width:2.25rem;height:2.25rem}
+.todo .pill{font-size:.75rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;background:var(--arancio-50);color:oklch(48% 0.16 42)}
+.a-grid{display:grid;gap:var(--gap)}
+@media(min-width:700px){.a-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.a-create{grid-template-columns:auto auto 1fr}.a-import{grid-column:auto;justify-self:end}}
+@media(min-width:1200px){.a-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.1fr)}}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.you{display:flex;align-items:center;gap:.75rem;padding:.75rem .875rem}
+.you .av{width:2.5rem;height:2.5rem;border-radius:50%;background:var(--adm-900);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.you .acts{margin-left:auto;display:flex;gap:.25rem}
+.iconbtn{width:2.75rem;height:2.75rem;border-radius:.75rem;border:1px solid var(--blu-200);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--blu-800)}
+
+/* ── B · Pass ── */
+.b-hero{background:var(--blu-800);color:#fff;border-radius:1.125rem;padding:1rem 1.125rem;display:grid;gap:.875rem;position:relative;overflow:hidden}
+.b-hero .k{font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;color:var(--blu-300);font-weight:700}
+.b-hero h2{font-size:1.375rem;line-height:1.15}
+.b-hero .when{color:var(--blu-200);font-size:.8125rem}
+.b-count{display:flex;align-items:baseline;gap:.35rem;color:var(--giallo-400);font-weight:800}.b-count b{font-size:2.25rem;line-height:1}.b-count span{font-size:.875rem;color:var(--blu-200);font-weight:600}
+.b-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.375rem}
+.b-stats div{background:oklch(100% 0 0 / .08);border-radius:.75rem;padding:.5rem .625rem}
+.b-stats small{display:block;font-size:.6875rem;color:var(--blu-200)}.b-stats b{font-size:1.0625rem}
+.b-acts{display:flex;gap:.5rem;flex-wrap:wrap}.b-acts .b.sec{background:transparent;color:#fff;border-color:oklch(100% 0 0 / .3)}
+.b-water{position:absolute;right:-1.5rem;bottom:-2.5rem;font-size:9rem;font-weight:900;color:oklch(100% 0 0 / .05);line-height:1}
+.b-create{display:flex;gap:.5rem}.b-create .b{flex:1}
+.feed .row{align-items:flex-start}
+.feed .when{font-size:.6875rem;color:var(--grigio-chiaro);white-space:nowrap}
+.b-tiles{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.b-tile{padding:.75rem;display:flex;flex-direction:column;gap:.375rem;border-top:3px solid var(--c)}
+.b-tile .h{display:flex;align-items:center;gap:.4rem;font-weight:700;font-size:.875rem}.b-tile .h svg:first-child{color:var(--c)}
+.b-tile b{font-size:1.5rem;line-height:1.1}.b-tile small{color:var(--grigio);font-size:.75rem}
+.b-grid{display:grid;gap:var(--gap)}
+@media(min-width:700px){.b-hero{grid-template-columns:1.3fr 1fr;align-items:end}.b-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.b-tiles{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1200px){.b-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,1.1fr)}.b-tiles{grid-template-columns:repeat(2,1fr)}}
+
+/* ── C · Indice ── */
+.c-wrap{display:grid;gap:var(--gap)}
+.c-search{display:flex;align-items:center;gap:.5rem;height:2.75rem;padding:0 .75rem;border-radius:.75rem;background:#fff;border:1px solid var(--blu-200);color:var(--grigio)}
+.c-create{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.c-create .b{width:100%;justify-content:flex-start}
+.c-group .row .ico{width:2.25rem;height:2.25rem}
+.c-group .row.on{background:var(--adm-100)}
+.c-group .row.on .t b{font-weight:800}
+.c-detail{display:none}
+@media(min-width:700px){
+  .c-wrap{grid-template-columns:clamp(15rem,32vw,20rem) minmax(0,1fr);align-items:start}
+  .c-index{position:sticky;top:1rem}
+  .c-detail{display:flex;flex-direction:column;gap:var(--gap)}
+}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem}
+@media(min-width:1200px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{padding:.75rem .875rem}.kpi small{display:flex;align-items:center;gap:.35rem;color:var(--grigio);font-size:.75rem}.kpi small svg{color:var(--c)}.kpi b{display:block;font-size:1.625rem;line-height:1.15}.kpi span{font-size:.75rem;color:var(--grigio)}
+.c-two{display:grid;gap:var(--gap)}@media(min-width:1200px){.c-two{grid-template-columns:1.3fr 1fr;align-items:start}}
+
+/* selettore delle proposte (non fa parte del disegno) */
+.pick{position:fixed;top:.5rem;right:.5rem;z-index:9;display:flex;gap:.25rem;background:var(--blu-950);padding:.25rem;border-radius:.6rem;font:700 11px ui-monospace,Menlo,monospace}
+.pick a{color:#fff;padding:.2rem .5rem;border-radius:.4rem}.pick a.on{background:var(--arancio-pieno)}
+body.shot .pick{display:none}
+body.shot .tabs{position:absolute;bottom:auto;top:calc(var(--shot-h,100vh) - 4.4rem)}
+.b{min-width:0}.a-create>*,.c-create>*,.b-create>*{min-width:0;overflow:hidden}
+</style>
+</head>
+<body>
+<nav class="pick"><a href="#a">A Banco</a><a href="#b">B Pass</a><a href="#c">C Indice</a></nav>
+<div class="app"><div id="rail"></div><main class="main" id="main"></main></div>
+<div id="tabs"></div>
+<script>
+const I = {
+  plus:'<path d="M5 12h14M12 5v14"/>',
+  chev:'<path d="m9 18 6-6-6-6"/>',
+  book:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  cloche:'<path d="M3 18h18"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 11V9M10.5 9h3"/><path d="M4 21h16"/>',
+  bag:'<path d="M5 10h14l-1.2 9.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8Z"/><path d="M9 10V8a3 3 0 0 1 6 0v2"/><path d="m15.5 6.5 4-4.5"/>',
+  tags:'<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  star:'<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"/>',
+  users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  idcard:'<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h4"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  upload:'<path d="M12 3v12M7 8l5-5 5 5M5 21h14"/>',
+  chart:'<path d="M3 3v18h18"/><path d="M7 16V11M12 16V7M17 16v-3"/>',
+  chef:'<path d="M6 13.9A4 4 0 0 1 6.5 6a5.5 5.5 0 0 1 11 0 4 4 0 0 1 .5 7.9V20H6z"/><path d="M6 17h12"/>',
+  eyeoff:'<path d="M2 12s3.5-7 10-7c2 0 3.8.7 5.3 1.7M22 12s-3.5 7-10 7c-2 0-3.8-.7-5.3-1.7"/><path d="m3 3 18 18"/>',
+  heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  pot:'<path d="M4 11h16"/><path d="M5 11v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6"/><path d="M2 13h3M19 13h3"/><path d="M7 11a5 3 0 0 1 10 0"/>',
+  dup:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
+};
+const ic = (n, s) => `<svg class="i${s ? " s" : ""}" viewBox="0 0 24 24">${I[n]}</svg>`;
+const LOGO = '<svg viewBox="0 0 120 40" aria-label="AN10"><g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 34 16 6l12 28M9 23h14"/><path d="M36 34V6l18 28V6"/><path d="M64 13l7-7v28"/><ellipse cx="96" cy="20" rx="12" ry="14"/></g></svg>';
+
+// dati verosimili (numeri dalla produzione di novembre)
+const S = [
+  {k:"ricette",t:"Ricette",i:"book",c:"ricette",n:"224",m:"12 non pronte · 17 cotture in 30 giorni"},
+  {k:"menu",t:"Menù",i:"cloche",c:"menu",n:"7",m:"1 in programma"},
+  {k:"ingr",t:"Ingredienti",i:"bag",c:"ingr",n:"1154",m:"38 fuori dalle statistiche"},
+  {k:"voc",t:"Categorie e tag",i:"tags",c:"voc",n:"15 · 100",m:"categorie · tag"},
+  {k:"rec",t:"Recensioni",i:"star",c:"gold",n:"86",m:"media 8,7 · 3 nuove"},
+  {k:"ut",t:"Utenti",i:"users",c:"adm",n:"3",m:"1 superadmin"},
+  {k:"asp",t:"Aspetto del sito",i:"idcard",c:"adm",n:"",m:"informazioni sulle card"},
+];
+const CV = {ricette:"--c:var(--area-ricette);--c50:var(--area-ricette-50)",menu:"--c:var(--area-menu);--c50:var(--area-menu-50)",ingr:"--c:var(--area-ingr);--c50:var(--area-ingr-50)",voc:"--c:var(--area-voc);--c50:var(--area-voc-50)",gold:"--c:var(--giallo-ink);--c50:var(--oro-50)",adm:"--c:var(--adm-900);--c50:var(--adm-100)"};
+const REV = [
+  ["9","Vitello tonnato","Giulia · Cena di Natale B8T","«Salsa perfetta, la rifarei a Pasqua»","2 h"],
+  ["10","Panettone gastronomico","Marco · Cena di Natale B8T","","2 h"],
+  ["8","Roastbeef","Ospite 3 · Cena di Natale B8T","«Un filo troppo cotto ai bordi»","ieri"],
+  ["9","Focaccia barese","Elena · Compleanno Alessia","","5 gg"],
+];
+const head = (sub) => `<div class="logo">${LOGO}</div><div class="head"><div><h1>Gestione <span class="admtag">admin</span></h1><p>${sub}</p></div></div>`;
+const youCard = `<div class="card you"><span class="av">${ic("chef")}</span><div style="min-width:0"><small style="display:block;color:var(--grigio);font-size:.75rem">Sei entrato come</small><b>chef</b></div><div class="acts"><a class="iconbtn" title="Profilo">${ic("user")}</a><a class="iconbtn" title="Impostazioni">${ic("gear")}</a><a class="iconbtn" title="Esci" style="color:var(--rosa)">${ic("out")}</a></div></div>`;
+const revList = (n) => `<div class="list">${REV.slice(0, n).map(([v,t,w,c,h]) => `<div class="row" style="align-items:flex-start"><span class="gold num">${v}</span><div class="t"><b>${t}</b><small>${w}</small>${c ? `<p style="font-size:.8125rem;margin-top:.15rem">${c}</p>` : ""}</div><span style="font-size:.6875rem;color:var(--grigio-chiaro)">${h}</span></div>`).join("")}</div>`;
+const chart = `<div class="bars">${[30,55,40,80,62,35,90,50,44,70,58,76].map(h=>`<i style="height:${h}%"></i>`).join("")}</div><div class="ax"><span>30 ott</span><span>29 nov</span></div>`;
+const secRow = (s, extra = "") => `<a class="row${extra}" style="${CV[s.c]}"><span class="ico sm">${ic(s.i, 1)}</span><span class="t"><b>${s.t}</b><small>${s.m}</small></span>${s.n ? `<span class="n num">${s.n}</span>` : ""}${ic("chev", 1).replace('class="i s"', 'class="i s chev"')}</a>`;
+
+const A = () => `${head("Ciao chef · venerdì 29 novembre")}
+<div class="a-grid">
+  <div class="col">
+    <section><p class="cap">Crea</p><div class="a-create">
+      <a class="b pri lg">${ic("plus")} Nuova ricetta</a><a class="b sec lg">${ic("plus")} Nuovo menù</a>
+      <a class="b gho a-import">${ic("upload", 1)} Importa da file</a></div></section>
+    <section><p class="cap">Da sistemare</p><div class="card list todo">
+      <a class="row" style="${CV.menu}"><span class="ico">${ic("cloche")}</span><span class="t"><b>Cena di Natale B8T</b><small>tra 6 giorni · spesa 12 di 30 · 8 ricette</small></span>${ic("chev",1).replace('class="i s"','class="i s chev"')}</a>
+      <a class="row" style="${CV.gold}"><span class="ico">${ic("star")}</span><span class="t"><b>Recensioni nuove</b><small>dalla Cena di Natale B8T</small></span><span class="pill">3</span></a>
+      <a class="row" style="${CV.ricette}"><span class="ico">${ic("eyeoff")}</span><span class="t"><b>Ricette non pronte</b><small>da completare prima di mostrarle</small></span><span class="pill">12</span></a>
+      <a class="row" style="${CV.ingr}"><span class="ico">${ic("dup")}</span><span class="t"><b>Ingredienti doppi</b><small>«Farina 00» e «farina tipo 00»…</small></span><span class="pill">5</span></a>
+    </div></section>
+    <section class="only-wide"><div class="card panel"><h3>${ic("star")} Ultime recensioni <span class="r">Tutte</span></h3>${revList(3)}</div></section>
+  </div>
+  <div class="col">
+    <section><p class="cap">Archivio</p><div class="card list">${S.map(s => secRow(s)).join("")}
+      <a class="row only-narrow" style="${CV.adm}"><span class="ico sm">${ic("chart",1)}</span><span class="t"><b>Statistiche</b><small>cotture, ingredienti, categorie</small></span>${ic("chev",1).replace('class="i s"','class="i s chev"')}</a></div></section>
+    <section><p class="cap">Tu</p>${youCard}</section>
+  </div>
+  <div class="col only-pc">
+    <section><p class="cap">Statistiche</p><div class="card panel"><h3>${ic("chart")} Cotture <span class="r">30 giorni ▾</span></h3>${chart}</div></section>
+    <div class="card panel"><h3>${ic("bag")} Ingredienti più usati</h3><div class="list">${[["Pepe nero",42],["Lievito di birra",35],["Farina 00",32],["Parmigiano",18]].map(([n,v])=>`<div class="row" style="min-height:2.4rem;padding:.35rem 0"><span class="t"><b style="font-weight:500">${n}</b></span><span style="width:45%;height:.5rem;border-radius:99px;background:var(--blu-100);overflow:hidden"><i style="display:block;height:100%;width:${v*2.2}%;background:var(--area-ingr)"></i></span><span class="num n" style="width:2rem;text-align:right">${v}</span></div>`).join("")}</div></div>
+  </div>
+</div>`;
+
+const B = () => `${head("Ciao chef · venerdì 29 novembre")}
+<div class="col">
+  <div class="b-hero"><span class="b-water">10</span>
+    <div><p class="k">Prossimo servizio</p><h2>Cena di Natale B8T</h2><p class="when">giovedì 5 dicembre · ore 20:00 · 12 persone</p>
+      <div class="b-count" style="margin-top:.5rem"><b class="num">6</b><span>giorni · si inizia mercoledì alle 15:30</span></div></div>
+    <div style="display:grid;gap:.625rem;position:relative">
+      <div class="b-stats"><div><small>Spesa</small><b class="num">12/30</b></div><div><small>Ricette pronte</small><b class="num">0/8</b></div><div><small>Voti</small><b class="num">—</b></div></div>
+      <div class="b-acts"><a class="b pri">${ic("pot",1)} Modalità cucina</a><a class="b sec">${ic("bag",1)} Spesa</a></div>
+    </div>
+  </div>
+  <div class="b-create"><a class="b sec">${ic("plus",1)} Ricetta</a><a class="b sec">${ic("plus",1)} Menù</a><a class="b sec" style="flex:0 0 auto" title="Importa">${ic("upload",1)}</a></div>
+  <div class="b-grid">
+    <section><p class="cap">Novità</p><div class="card list feed">
+      ${REV.slice(0,3).map(([v,t,w,c,h])=>`<div class="row"><span class="gold num">${v}</span><div class="t"><b>${t}</b><small>${w}</small>${c?`<p style="font-size:.8125rem;margin-top:.15rem">${c}</p>`:""}</div><span class="when">${h}</span></div>`).join("")}
+      <div class="row"><span class="ico sm" style="${CV.ricette}">${ic("pot",1)}</span><div class="t"><b>Cucinata: Focaccia barese</b><small>terza volta questo mese</small></div><span class="when">3 gg</span></div>
+      <div class="row"><span class="ico sm" style="${CV.ricette}">${ic("eyeoff",1)}</span><div class="t"><b>12 ricette non pronte</b><small>la più vecchia: Pane con ciccioli</small></div><span class="when"></span></div>
+    </div></section>
+    <section><p class="cap">Archivio</p><div class="b-tiles">${S.filter(s=>s.n).map(s=>`<a class="card b-tile" style="${CV[s.c]}"><span class="h">${ic(s.i,1)}<span>${s.t}</span></span><b class="num">${s.n}</b><small>${s.m}</small></a>`).join("")}<a class="card b-tile" style="${CV.adm}"><span class="h">${ic("idcard",1)}<span>Aspetto</span></span><small style="margin-top:auto">card ricette e menù</small></a></div>
+      <div style="margin-top:var(--gap)">${youCard}</div></section>
+    <section class="only-pc"><p class="cap">Statistiche</p><div class="card panel"><h3>${ic("chart")} Cotture <span class="r">30 giorni ▾</span></h3>${chart}</div></section>
+  </div>
+</div>`;
+
+const C = () => `${head("Ciao chef · venerdì 29 novembre")}
+<div class="c-wrap">
+  <div class="c-index col">
+    <div class="c-create"><a class="b pri">${ic("plus",1)} Ricetta</a><a class="b sec">${ic("plus",1)} Menù</a></div>
+    <div class="c-search">${ic("search",1)} Cerca ricette, ingredienti, utenti…</div>
+    <section class="c-group"><p class="cap">Contenuti</p><div class="card list">
+      <a class="row on only-wide-flex" style="${CV.adm}"><span class="ico sm">${ic("chart",1)}</span><span class="t"><b>Panoramica</b><small>numeri, grafici, novità</small></span></a>
+      ${S.slice(0,4).map(s=>secRow(s)).join("")}<a class="row" style="${CV.adm}"><span class="ico sm">${ic("upload",1)}</span><span class="t"><b>Importa ricette</b><small>da file JSON</small></span>${ic("chev",1).replace('class="i s"','class="i s chev"')}</a></div></section>
+    <section class="c-group"><p class="cap">Persone e sito</p><div class="card list">${S.slice(4).map(s=>secRow(s)).join("")}</div></section>
+    <section class="c-group"><p class="cap">Tu</p><div class="card list">
+      <a class="row" style="${CV.adm}"><span class="ico sm">${ic("user",1)}</span><span class="t"><b>Profilo e password</b><small>chef</small></span>${ic("chev",1).replace('class="i s"','class="i s chev"')}</a>
+      <a class="row" style="${CV.adm}"><span class="ico sm">${ic("gear",1)}</span><span class="t"><b>Impostazioni</b><small>liste, cucina, ricerca</small></span>${ic("chev",1).replace('class="i s"','class="i s chev"')}</a>
+      <a class="row" style="color:var(--rosa)"><span class="ico sm" style="--c:var(--rosa);--c50:var(--rosa-50)">${ic("out",1)}</span><span class="t"><b>Esci</b></span></a></div></section>
+  </div>
+  <div class="c-detail">
+    <div class="kpis">${[["book","ricette","224","12 non pronte"],["cloche","menu","7","1 in programma"],["star","gold","8,7","86 voti · 3 nuovi"],["pot","ricette","17","cotture in 30 gg"]].map(([i,c,n,m])=>`<div class="card kpi" style="${CV[c]}"><small>${ic(i,1)} ${c==="gold"?"Voto medio":c==="menu"?"Menù":n==="17"?"Cotture":"Ricette"}</small><b class="num">${n}</b><span>${m}</span></div>`).join("")}</div>
+    <div class="c-two">
+      <div class="card panel"><h3>${ic("chart")} Cotture <span class="r">30 giorni ▾</span></h3>${chart}</div>
+      <div class="card panel"><h3>${ic("star")} Ultime recensioni <span class="r">Tutte</span></h3>${revList(3)}</div>
+    </div>
+  </div>
+</div>`;
+
+const navItems = [["book","Ricette"],["cloche","Menù"],["search","Cerca"],["heart","Preferiti"],["chef","chef"]];
+document.getElementById("tabs").innerHTML = `<nav class="tabs">${navItems.map(([i,t],k)=>k===2?`<div class="lens"><svg class="hump" viewBox="0 0 92 14" preserveAspectRatio="none"><path d="M0 14 C20 14 25 0 46 0 C67 0 72 14 92 14 Z" fill="currentColor"/></svg>${ic(i)}${t}</div>`:`<div class="${k===4?"on":""}">${ic(i)}${t}</div>`).join("")}</nav>`;
+document.getElementById("rail").innerHTML = `<nav class="rail"><div class="lens">${ic("search")}Cerca</div>${navItems.filter((_,k)=>k!==2).map(([i,t],k)=>`<div class="${k===3?"on end":""}">${ic(i)}${t}</div>`).join("")}</nav>`;
+function render(){
+  const v = (location.hash || "#a").slice(1);
+  document.getElementById("main").innerHTML = ({a:A,b:B,c:C}[v] || A)();
+  document.querySelectorAll(".pick a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
+  const q = new URLSearchParams(location.search);
+  if (q.has("shot")) { document.body.classList.add("shot"); document.body.style.setProperty("--shot-h", document.documentElement.scrollHeight + "px"); }
+}
+addEventListener("hashchange", render); render();
+</script>
+<style>.only-wide-flex{display:none!important}@media(min-width:700px){.only-wide-flex{display:flex!important}}</style>
+</body>
+</html>
