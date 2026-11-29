@@ -76,10 +76,10 @@ function Ticket({ recipe, timers, now }: { recipe: CookingRecipe; timers: Cookin
     >
       {/* stretta: con la foto si vede solo la foto (il nome resta nell'aria-label) */}
       {recipe.photo && (
-        <Image src={recipe.photo} alt="" width={136} height={64} sizes="136px" className="h-[2lh] w-full rounded-[0.375rem] object-cover text-[0.75rem] leading-tight @min-[620px]:hidden" />
+        <Image src={recipe.photo} alt="" width={136} height={64} sizes="136px" className="h-[1.875rem] w-full rounded-[0.375rem] object-cover @min-[620px]:hidden" />
       )}
       <span className={clsx("min-w-0 flex-1", recipe.photo && "hidden @min-[620px]:block")}>
-        <span className="line-clamp-2 min-h-[2lh] text-[0.75rem] leading-tight font-bold @min-[620px]:line-clamp-1 @min-[620px]:min-h-0 @min-[620px]:text-[0.8125rem] @min-[620px]:leading-snug">
+        <span className="line-clamp-2 h-[1.875rem] text-[0.75rem] leading-[0.9375rem] font-bold @min-[620px]:line-clamp-1 @min-[620px]:h-auto @min-[620px]:text-[0.8125rem] @min-[620px]:leading-snug">
           {recipe.name}
         </span>
         <span className="hidden truncate text-[0.6875rem] leading-snug text-grigio @min-[620px]:block">
@@ -87,7 +87,7 @@ function Ticket({ recipe, timers, now }: { recipe: CookingRecipe; timers: Cookin
         </span>
       </span>
       {/* stretta: barretta dei passi + timer (o N/M) */}
-      <span aria-hidden className="flex items-center gap-1.5 @min-[620px]:hidden">
+      <span aria-hidden className="flex h-3 items-center gap-1.5 @min-[620px]:hidden">
         {total > 0 && (
           <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-blu-100">
             <span className={clsx("block h-full rounded-full", step ? "bg-blu-600" : "bg-verde")} style={{ width: `${(doneCount / total) * 100}%` }} />
@@ -152,6 +152,8 @@ export function CookingRow({ sticky = true, animate = false }: { sticky?: boolea
   const { recipes, now, finished, session } = useCookingData();
   const present = useIsPresent();
   const [scrollerEl, scrollerFade] = useScrollEdges(recipes.length);
+  const groups = groupByMenu(recipes);
+  const hasMenu = groups.some((g) => g.menu);
   return (
     <motion.div
       // all'apertura della pagina (animate falso) compare e sparisce senza animazioni
@@ -175,23 +177,31 @@ export function CookingRow({ sticky = true, animate = false }: { sticky?: boolea
           type="button"
           onClick={openCookingDock}
           aria-label="Apri il pannello «Sto cucinando»"
-          className="relative ml-1 flex h-11 shrink-0 items-center border-l border-blu-300 pr-0.5 pl-2.5 text-white"
+          className="relative ml-1 flex h-11 shrink-0 items-center border-l border-blu-300 pr-2 pl-2.5 text-white"
         >
           <span data-cooking-target className="flex">
             <PotIcon className="size-6" />
           </span>
+          {/* numero delle ricette in corso (arancio); i timer finiti in rosa sotto */}
+          <span className="tabular absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-arancio-pieno px-1 text-[10px] font-bold ring-2 ring-blu-600">
+            {recipes.length}
+          </span>
           {finished > 0 && (
-            <span className="tabular absolute top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rosa px-1 text-[10px] font-bold ring-2 ring-blu-600">
+            <span
+              aria-hidden
+              className="tabular absolute right-0 bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rosa px-1 text-[10px] font-bold ring-2 ring-blu-600"
+            >
               {finished}
             </span>
           )}
         </button>
-        <div ref={scrollerEl} style={scrollerFade} className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pr-(--pad) [scrollbar-width:none]">
-          {groupByMenu(recipes).map((g) => {
+        <div ref={scrollerEl} style={scrollerFade} className="flex min-w-0 flex-1 items-end gap-2 overflow-x-auto pr-(--pad) [scrollbar-width:none]">
+          {groups.map((g) => {
             const tickets = g.recipes.map((r) => (
               <Ticket key={r.recipeId} recipe={r} timers={session.timers.filter((t) => t.recipeId === r.recipeId)} now={now} />
             ));
-            if (!g.menu) return tickets;
+            // senza menù: allineate alle schede dentro i blocchi dei menù (stessa riga, stesso fondo)
+            if (!g.menu) return hasMenu ? tickets.map((t) => <div key={t.key} className="flex shrink-0 pb-1">{t}</div>) : tickets;
             // ricette di un menù: insieme, dietro l'etichetta del menù (porta alla modalità cucina)
             return (
               <div key={`menu-${g.menu.id}`} className="ticket-in flex shrink-0 flex-col gap-0.5 rounded-[0.75rem] bg-blu-700 px-1 pt-0.5 pb-1">
