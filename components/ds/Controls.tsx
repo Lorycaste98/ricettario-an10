@@ -257,16 +257,56 @@ export function Chip({
   );
 }
 
-/** 4.12 · voto 1-10 a bottoni (ospiti e «il mio voto») */
+/**
+ * 4.12 · voto 1-10 a bottoni (ospiti e «il mio voto»).
+ * `variant="bar"` (pagina pubblica `/recensisci`, 29/11/2026): **barra unica** di dieci segmenti
+ * uniti che riempie la larghezza disponibile senza minimi (i dieci bottoni separati uscivano dalla
+ * scheda sotto i ~390px); i numeri fino al voto si tingono d'arancio chiaro, il voto è pieno e fa un
+ * piccolo salto (`.rating-pop`). Alta 44px: toccabile anche da segmenti stretti.
+ */
 export function RatingInput({
   value,
   onChange,
   label = "Voto da 1 a 10",
+  variant = "buttons",
 }: {
   value: number | null;
   onChange: (v: number) => void;
   label?: string;
+  variant?: "buttons" | "bar";
 }) {
+  if (variant === "bar") {
+    return (
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-10 overflow-hidden rounded-[0.625rem] border border-blu-200 bg-white">
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+          const on = value === n;
+          const below = value !== null && n < value;
+          return (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(n)}
+              className={clsx(
+                "tabular relative h-11 min-w-0 text-[0.9375rem] font-bold transition-colors not-first:border-l focus-visible:z-10 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/35 focus-visible:ring-inset",
+                on
+                  ? "border-arancio-pieno bg-arancio-pieno text-white"
+                  : below
+                    ? "border-arancio-200 bg-arancio-50 text-arancio-scuro"
+                    : "border-blu-150 text-blu-950 hover:bg-blu-100"
+              )}
+            >
+              {/* key = voto: il numero scelto rimonta e rifà il salto a ogni scelta */}
+              <span key={on ? `on-${n}` : n} className={clsx("inline-block", on && "rating-pop")}>
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div role="radiogroup" aria-label={label} className="grid max-w-full grid-cols-[repeat(10,minmax(1.75rem,2.375rem))] gap-1">
       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {

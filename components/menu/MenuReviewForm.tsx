@@ -10,10 +10,10 @@ import { An10Logo } from "@/components/brand/An10Logo";
 import { FormError } from "@/components/admin/FormParts";
 
 /**
- * Form pubblico «vota le ricette del menù» (`/recensisci/[token]`, restyle fase 6).
- * Percorso breve da telefono: nome (facoltativo), una scheda per ricetta con il voto 4.12,
- * «Non l'ho provato» e commento facoltativo, un solo bottone arancio in fondo. Campi a 16px.
- * Logica e payload invariati.
+ * Form pubblico «vota le ricette del menù» (`/recensisci/[token]`, restyle fase 6; **versione slim**
+ * del 29/11/2026, pensata per il telefono): nome (facoltativo), una scheda compatta per ricetta
+ * (miniatura e nome, voto 4.12 a barra unica che sta in qualsiasi larghezza, «Non l'ho provata» e
+ * commento facoltativo), bottone arancio d'invio fisso in fondo. Campi a 16px. Logica e payload invariati.
  */
 
 interface RecipeOption {
@@ -31,7 +31,7 @@ interface Entry {
 
 const EMPTY_ENTRY: Entry = { rating: 0, comment: "", showComment: false, skipped: false };
 
-const cardCls = "rounded-card border border-blu-150 bg-white p-4";
+const cardCls = "rounded-card border border-blu-150 bg-white p-3";
 
 export function MenuReviewForm({ token, recipes }: { token: string; recipes: RecipeOption[] }) {
   const [nickname, setNickname] = useState("");
@@ -85,7 +85,7 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
 
   if (done) {
     return (
-      <div role="status" className="flex flex-col items-center gap-3 rounded-card border border-verde-200 bg-verde-50 px-5 py-8 text-center">
+      <div role="status" className="mt-2 flex flex-col items-center gap-3 rounded-card border border-verde-200 bg-verde-50 px-5 py-8 text-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-verde text-white">
           <Check className="size-6" strokeWidth={3} aria-hidden />
         </span>
@@ -99,7 +99,7 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-(--gap)">
+    <form onSubmit={submit} className="flex flex-col gap-2.5">
       <div className={cardCls}>
         <Field
           label="Il tuo nome"
@@ -117,47 +117,36 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
         </Field>
       </div>
 
-      <ul className="flex flex-col gap-(--gap)">
+      <ul className="flex flex-col gap-2.5">
         {recipes.map((recipe) => {
           const entry = entryFor(recipe.id);
           return (
-            <li key={recipe.id} className={clsx(cardCls, "flex flex-col gap-3", entry.skipped && "bg-blu-50")}>
-              <div className="flex items-center gap-3">
-                <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[0.75rem] bg-blu-100 text-blu-600">
+            <li key={recipe.id} className={clsx(cardCls, "flex flex-col gap-2.5", entry.skipped && "bg-blu-50")}>
+              <div className="flex items-center gap-2.5">
+                <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[0.625rem] bg-blu-100 text-blu-600">
                   {recipe.photo ? (
-                    <Image src={recipe.photo} alt="" fill className="object-cover" sizes="48px" />
+                    <Image src={recipe.photo} alt="" fill className={clsx("object-cover", entry.skipped && "grayscale")} sizes="40px" />
                   ) : (
-                    <An10Logo variant="simbolo" title="" className="size-7" />
+                    <An10Logo variant="simbolo" title="" className="size-6" />
                   )}
                 </div>
-                <h2 className="line-clamp-2 min-w-0 flex-1 text-[1rem] font-bold leading-snug text-blu-950">{recipe.name}</h2>
+                <h2 className={clsx("line-clamp-2 min-w-0 flex-1 text-[0.9375rem] leading-snug font-bold", entry.skipped ? "text-grigio" : "text-blu-950")}>
+                  {recipe.name}
+                </h2>
               </div>
 
               {entry.skipped ? (
-                <p className="text-[0.875rem] text-grigio">Non l&apos;hai provata: per questa ricetta non mandiamo nessun voto.</p>
+                <p className="flex min-h-11 items-center rounded-[0.625rem] border border-dashed border-blu-200 px-3 text-[0.8125rem] text-grigio">
+                  Non l&apos;hai provata: nessun voto per questo piatto.
+                </p>
               ) : (
                 <RatingInput
+                  variant="bar"
                   value={entry.rating || null}
                   onChange={(rating) => setRating(recipe.id, rating)}
                   label={`Voto per ${recipe.name}, da 1 a 10`}
                 />
               )}
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Chip active={entry.skipped} onClick={() => toggleSkip(recipe.id)}>
-                  Non l&apos;ho provata
-                </Chip>
-                {!entry.skipped && !entry.showComment && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={<MessageSquarePlus />}
-                    onClick={() => update(recipe.id, { showComment: true })}
-                  >
-                    Aggiungi un commento
-                  </Button>
-                )}
-              </div>
 
               {!entry.skipped && entry.showComment && (
                 <TextArea
@@ -169,6 +158,17 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
                   autoFocus
                 />
               )}
+
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+                <Chip active={entry.skipped} onClick={() => toggleSkip(recipe.id)}>
+                  Non l&apos;ho provata
+                </Chip>
+                {!entry.skipped && !entry.showComment && (
+                  <Button variant="ghost" size="sm" icon={<MessageSquarePlus />} onClick={() => update(recipe.id, { showComment: true })}>
+                    Commento
+                  </Button>
+                )}
+              </div>
             </li>
           );
         })}
@@ -176,9 +176,15 @@ export function MenuReviewForm({ token, recipes }: { token: string; recipes: Rec
 
       {error && <FormError>{error}</FormError>}
 
-      <Button type="submit" size="lg" loading={submitting} className="w-full @min-[620px]:w-auto @min-[620px]:self-end">
-        {ratedCount > 0 ? `Invia ${ratedCount} vot${ratedCount === 1 ? "o" : "i"}` : "Invia i voti"}
-      </Button>
+      {/* fondo fisso: il bottone d'invio resta sempre a portata di pollice */}
+      <div
+        className="sticky bottom-0 -mx-4 mt-1 bg-linear-to-t from-blu-50 from-70% to-transparent px-4 pt-4"
+        style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
+      >
+        <Button type="submit" size="lg" loading={submitting} className="w-full">
+          {ratedCount > 0 ? `Invia ${ratedCount} vot${ratedCount === 1 ? "o" : "i"}` : "Invia i voti"}
+        </Button>
+      </div>
     </form>
   );
 }

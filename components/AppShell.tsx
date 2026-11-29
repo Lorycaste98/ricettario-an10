@@ -13,7 +13,8 @@ import { An10LogoAnimated } from "@/components/brand/An10LogoAnimated";
 import { An10Logo } from "@/components/brand/An10Logo";
 
 // Pagine fuori dalla cornice: il menù per gli ospiti (link pubblico) deve sembrare un menù, non il ricettario
-const BARE_ROUTE = /^\/ospiti\//;
+// pagine per gli ospiti arrivati da un link (WhatsApp): niente cornice, navigazione né «Sto cucinando»
+const BARE_ROUTE = /^\/(ospiti|recensisci)\//;
 
 // Modalità cucina del menù: è già «Sto cucinando» a pagina intera, la fila in cima sparisce
 const COOK_MODE_ROUTE = /^\/menu\/\d+\/cucina/;

@@ -1,21 +1,17 @@
 import { Skeleton } from "@/components/ds/Progress";
-import { PageLoader } from "@/components/brand/An10Loader";
+import { ReviewPageHeader } from "@/components/menu/ReviewPageHeader";
 
+/** Fuori dalla cornice come la pagina: stessa testata ferma e schede compatte */
 export default function RecensisciLoading() {
   return (
-    <>
-      <PageLoader />
-      <div className="mx-auto flex max-w-2xl flex-col gap-5" aria-busy>
-        <div className="flex flex-col items-center gap-2">
-          <Skeleton className="size-11" />
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
-        <Skeleton className="h-24 rounded-card" />
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-36 rounded-card" />
+    <div className="ds min-h-dvh bg-blu-50" aria-busy>
+      <ReviewPageHeader skeleton />
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-2.5 px-4 pt-4">
+        <Skeleton className="h-[4.5rem] rounded-card" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-[7.5rem] rounded-card" />
         ))}
       </div>
-    </>
+    </div>
   );
 }
