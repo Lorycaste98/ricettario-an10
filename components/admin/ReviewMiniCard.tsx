@@ -34,8 +34,11 @@ export function ReviewMiniCard({
   showRecipe = true,
   showMenu = true,
   onDelete,
+  fresh = false,
 }: {
   review: AdminReview;
+  /** arrivata dopo l'ultimo «Segna come letti» */
+  fresh?: boolean;
   showRecipe?: boolean;
   showMenu?: boolean;
   onDelete?: () => void;
@@ -50,7 +53,10 @@ export function ReviewMiniCard({
           {review.rating}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold">{review.nickname}</p>
+          <p className="flex items-center gap-1.5">
+            <span className="truncate font-bold">{review.nickname}</span>
+            {fresh && <span className="size-2 shrink-0 rounded-full bg-blu-600" aria-label="nuova" />}
+          </p>
           <p className="text-(length:--fs-meta) text-grigio">{formatDate(review.createdAt)}</p>
         </div>
         <button

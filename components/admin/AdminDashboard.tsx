@@ -7,7 +7,7 @@ import type { NextMenu } from "@/lib/queries";
 import { PageHeader } from "@/components/ds/PageHeader";
 import { AdminTag } from "@/components/ds/Tag";
 import { buttonClasses } from "@/components/ds/button-classes";
-import { ClocheIcon, GroceryBagIcon } from "@/components/icons";
+import { ClocheIcon, GroceryBagIcon, PotIcon } from "@/components/icons";
 import { NextMenuCard } from "@/components/menu/NextMenuCard";
 import { AdminMore } from "@/components/admin/AdminMore";
 import { HubCaption } from "@/components/admin/HubCaption";
@@ -21,7 +21,8 @@ import type { AdminArea } from "@/components/admin/admin-sections";
  * numero di colonne (1 · 2 da 620px di contenitore · 3 da 1000px):
  * - testata: «Nuova ricetta» (l'unica azione arancio), «Nuovo menù», menù «Altro» 13.10;
  * - prossimo servizio 13.9 (`NextMenuCard tone="backstage"`, indaco come la navigazione);
- * - Da fare (solo ciò che va sistemato), Novità (recensioni e cotture), Archivio.
+ * - Da fare (solo ciò che va sistemato), Ultimi voti (solo recensioni, ogni riga porta al suo ospite),
+ *   Archivio (con l'ultima cottura).
  * Statistiche, categorie e tag, import, utenti, aspetto del sito, profilo, impostazioni ed Esci
  * stanno in «Altro». Solo presentazione: i dati li legge `app/admin/page.tsx`.
  */
@@ -113,6 +114,18 @@ export function AdminDashboard({
           hint={`${overview.ingredientsExcluded} fuori dalle statistiche`}
           value={String(overview.ingredients)}
         />
+        {/* le cotture non stanno più fra i voti: l'ultima qui, il resto in Statistiche */}
+        {hub.lastCook && (
+          <HubRow
+            href={`/ricette/${hub.lastCook.recipeId}`}
+            icon={PotIcon}
+            area="ricette"
+            title={`Ultima cottura: ${hub.lastCook.recipe}`}
+            hint={`${new Date(hub.lastCook.at).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" })} · ${
+              hub.lastCook.total === 1 ? "la prima volta" : `${hub.lastCook.total} volte in tutto`
+            }`}
+          />
+        )}
       </div>
     </section>
   );

@@ -122,11 +122,14 @@ export function Counter({ value, label }: { value: number; label: string }) {
   );
 }
 
-/** D7 · etichetta «admin» accanto al titolo delle pagine di Gestione */
+/**
+ * D7 · etichetta «riservato» accanto al titolo delle pagine di Gestione: segna la **zona**, non il
+ * ruolo di chi è entrato (admin e superadmin la vedono uguale; «admin» si confondeva col ruolo).
+ */
 export function AdminTag() {
   return (
     <Tag tone="admin" icon={<LockKeyhole />} className="ml-[0.5em] align-[0.3em]">
-      admin
+      riservato
     </Tag>
   );
 }

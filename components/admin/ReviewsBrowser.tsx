@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarDays, ChevronRight, NotebookPen, SearchX, Trash2 } from "lucide-react";
-import { IconButton } from "@/components/ds/Button";
+import { BookOpen, CalendarDays, CheckCheck, ChevronRight, NotebookPen, SearchX, Trash2 } from "lucide-react";
+import { Button, IconButton } from "@/components/ds/Button";
+import { useReviewsSeen } from "@/components/admin/HubNews";
 import { EmptyState } from "@/components/ds/Feedback";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { SearchField } from "@/components/ds/Field";
@@ -83,7 +84,15 @@ const GROUP_LABELS: { key: GroupBy; label: string }[] = [
   { key: "none", label: "Niente" },
 ];
 
-export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[] }) {
+export function ReviewsBrowser({
+  reviews: allReviews,
+  focus = { menu: null, guest: null, fresh: false },
+}: {
+  reviews: AdminReview[];
+  /** arrivo dall'hub: ospite di un menù da aprire, oppure voti nuovi in evidenza */
+  focus?: { menu: string | null; guest: string | null; fresh: boolean };
+}) {
+  const { isNew, markSeen, seen, mounted } = useReviewsSeen();
   const [reviews, setReviews] = useState(allReviews);
   const [search, setSearch] = useState("");
   const [recipeId, setRecipeId] = useState<string | null>(null);
@@ -137,6 +146,11 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
   );
 
   const groups = useMemo(() => buildGroups(filtered, groupBy), [filtered, groupBy]);
+  const freshCount = reviews.filter((r) => isNew(r.createdAt)).length;
+  const focusKey = groupBy === "menu" && focus.menu ? (focus.menu === "senza" ? NO_MENU : `m${focus.menu}`) : null;
+  // aperto all'arrivo: il menù dell'ospite cercato, o i gruppi con voti nuovi, altrimenti il più recente
+  const openByDefault = (g: Group, gi: number) =>
+    focusKey ? g.key === focusKey : focus.fresh && freshCount > 0 ? g.reviews.some((r) => isNew(r.createdAt)) : gi === 0;
   const hasFilters = !!(q || recipeId || menuId || dateFilter);
 
   const deleteReview = async (id: number) => {
@@ -188,6 +202,22 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
         />
       </div>
 
+      {/* voti nuovi su questo dispositivo: restano in evidenza finché non li segni come letti */}
+      {mounted && freshCount > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border border-blu-150 bg-white px-3.5 py-2.5">
+          <span className="size-2 shrink-0 rounded-full bg-blu-600" aria-hidden />
+          <p className="min-w-0 flex-1">
+            <b>{freshCount === 1 ? "1 voto nuovo" : `${freshCount} voti nuovi`}</b>{" "}
+            <span className="text-grigio">
+              {seen ? `dal ${new Date(seen).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}` : "negli ultimi 7 giorni"}
+            </span>
+          </p>
+          <Button variant="secondary" size="sm" icon={<CheckCheck />} onClick={markSeen}>
+            Segna come letti
+          </Button>
+        </div>
+      )}
+
       <p className="text-(length:--fs-meta) text-grigio">
         {filtered.length} recension{filtered.length === 1 ? "e" : "i"}
         {hasFilters ? " con questi filtri" : ""}
@@ -200,7 +230,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
       ) : (
         <div className="flex flex-col gap-2.5">
           {groups.map((g, gi) => {
-            const isCollapsed = (gi === 0) === toggled.has(`${groupBy}:${g.key}`);
+            const isCollapsed = openByDefault(g, gi) === toggled.has(`${groupBy}:${g.key}`);
             const grid = (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2.5">
                 {g.reviews.map((r) => (
@@ -209,6 +239,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
                     review={r}
                     showRecipe={groupBy !== "recipe"}
                     showMenu={groupBy !== "menu"}
+                    fresh={isNew(r.createdAt)}
                     onDelete={() => setConfirmId(r.id)}
                   />
                 ))}
@@ -242,7 +273,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
                 </div>
                 {!isCollapsed &&
                   (groupBy === "menu" ? (
-                    <GuestRows reviews={g.reviews} onDelete={setConfirmId} />
+                    <GuestRows reviews={g.reviews} onDelete={setConfirmId} isNew={isNew} focusGuest={g.key === focusKey ? focus.guest : null} />
                   ) : (
                     <div className="border-t border-blu-150 bg-adm-50 p-2.5">{grid}</div>
                   ))}
@@ -276,8 +307,23 @@ function GroupIcon({ kind, hasMenu }: { kind: GroupBy; hasMenu: boolean }) {
  * Dentro un menù: **un ospite per riga** («Ospite 1 · 4 voti · media 9,3»), toccata mostra i suoi
  * piatti con voto e commento; l'eliminazione sta lì dentro, riga per riga (con conferma).
  */
-function GuestRows({ reviews, onDelete }: { reviews: AdminReview[]; onDelete: (id: number) => void }) {
-  const [open, setOpen] = useState<string | null>(null);
+function GuestRows({
+  reviews,
+  onDelete,
+  isNew,
+  focusGuest,
+}: {
+  reviews: AdminReview[];
+  onDelete: (id: number) => void;
+  isNew: (iso: string) => boolean;
+  /** ospite da aprire e portare in vista (arrivo dall'hub) */
+  focusGuest: string | null;
+}) {
+  const [open, setOpen] = useState<string | null>(focusGuest);
+  const focusRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focusGuest) focusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusGuest]);
   const guests = new Map<string, AdminReview[]>();
   for (const r of reviews) guests.set(r.nickname, [...(guests.get(r.nickname) ?? []), r]);
   return (
@@ -287,7 +333,7 @@ function GuestRows({ reviews, onDelete }: { reviews: AdminReview[]; onDelete: (i
         const avg = avgOf(rs).toFixed(1).replace(".", ",");
         const comments = rs.filter((r) => r.comment?.trim()).length;
         return (
-          <li key={name}>
+          <li key={name} ref={name === focusGuest ? focusRef : undefined} className={name === focusGuest ? "bg-blu-50" : undefined}>
             <button
               type="button"
               onClick={() => setOpen(isOpen ? null : name)}
@@ -296,7 +342,10 @@ function GuestRows({ reviews, onDelete }: { reviews: AdminReview[]; onDelete: (i
             >
               <ChevronRight className={`size-4 shrink-0 text-grigio transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold">{name}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate font-semibold">{name}</span>
+                  {rs.some((r) => isNew(r.createdAt)) && <span className="size-2 shrink-0 rounded-full bg-blu-600" aria-label="voti nuovi" />}
+                </span>
                 <span className="block text-(length:--fs-meta) text-grigio">
                   {rs.length} {rs.length === 1 ? "voto" : "voti"}
                   {comments > 0 && ` · ${comments} ${comments === 1 ? "commento" : "commenti"}`} · {dayLabel(rs[0].createdAt)}
@@ -310,6 +359,7 @@ function GuestRows({ reviews, onDelete }: { reviews: AdminReview[]; onDelete: (i
               <ul className="border-t border-blu-150 bg-adm-50 px-3 py-1">
                 {rs.map((r) => (
                   <li key={r.id} className="flex items-start gap-2.5 py-2">
+                    {isNew(r.createdAt) && <span className="sr-only">nuovo</span>}
                     <span className="tabular mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[0.8125rem] font-bold text-giallo-ink" aria-label={`voto ${r.rating}`}>
                       {r.rating}
                     </span>

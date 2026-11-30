@@ -1,7 +1,7 @@
 /**
  * Dati dell'hub «dietro le quinte» (`/admin`, mockup `docs/design/schermate/7-hub-admin-v2.html`):
- * «Da fare» (compare solo ciò che va sistemato), «Novità» (recensioni e cotture recenti) e il menù
- * dopo il prossimo. I numeri dell'archivio restano in `admin-overview.ts`. Mai cachati: dati admin.
+ * «Da fare» (compare solo ciò che va sistemato), «Ultimi voti» (solo recensioni degli ospiti: ogni
+ * riga porta al suo ospite in Recensioni), l'ultima cottura (riga dell'Archivio) e il menù dopo il prossimo. I numeri dell'archivio restano in `admin-overview.ts`. Mai cachati: dati admin.
  */
 import "server-only";
 import { db } from "@/lib/db";
@@ -14,23 +14,22 @@ export interface HubTodo {
   href: string;
 }
 
-export type HubNewsItem =
-  | {
-      kind: "review";
-      id: number;
-      at: string;
-      rating: number;
-      recipe: string;
-      recipeId: number | null;
-      who: string;
-      menu: string | null;
-      comment: string | null;
-    }
-  | { kind: "cook"; id: number; at: string; recipe: string; recipeId: number; total: number };
+export interface HubNewsItem {
+  id: number;
+  at: string;
+  rating: number;
+  recipe: string;
+  who: string;
+  menu: string | null;
+  menuId: number | null;
+  comment: string | null;
+}
 
 export interface HubData {
   todos: HubTodo[];
   news: HubNewsItem[];
+  /** ultima cottura registrata (riga dell'Archivio) */
+  lastCook: { recipe: string; recipeId: number; at: string; total: number } | null;
   /** date delle ultime recensioni (ISO), per contare nel browser quelle nuove dall'ultima visita */
   reviewDates: string[];
   after: { id: number; name: string; date: string } | null;
@@ -70,14 +69,13 @@ export async function getHubData(nextMenuId: number | null): Promise<HubData> {
         rating: true,
         nickname: true,
         comment: true,
-        recipe: { select: { id: true, name: true, quick: true } },
-        menu: { select: { name: true } },
+        recipe: { select: { name: true } },
+        menu: { select: { id: true, name: true } },
       },
     }),
-    db.cookLog.findMany({
+    db.cookLog.findFirst({
       orderBy: { cookedAt: "desc" },
-      take: 4,
-      select: { id: true, cookedAt: true, recipe: { select: { id: true, name: true, cookCount: true } } },
+      select: { cookedAt: true, recipe: { select: { id: true, name: true, cookCount: true } } },
     }),
   ]);
 
@@ -120,33 +118,16 @@ export async function getHubData(nextMenuId: number | null): Promise<HubData> {
       href: "/admin/ingredienti",
     });
 
-  const news: HubNewsItem[] = [
-    ...reviews.slice(0, 5).map(
-      (r): HubNewsItem => ({
-        kind: "review",
-        id: r.id,
-        at: r.createdAt.toISOString(),
-        rating: r.rating,
-        recipe: r.recipe.name,
-        recipeId: r.recipe.quick ? null : r.recipe.id,
-        who: r.nickname,
-        menu: r.menu?.name ?? null,
-        comment: r.comment,
-      })
-    ),
-    ...cooks.map(
-      (c): HubNewsItem => ({
-        kind: "cook",
-        id: c.id,
-        at: c.cookedAt.toISOString(),
-        recipe: c.recipe.name,
-        recipeId: c.recipe.id,
-        total: c.recipe.cookCount,
-      })
-    ),
-  ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 5);
+  const news: HubNewsItem[] = reviews.slice(0, 5).map((r) => ({
+    id: r.id,
+    at: r.createdAt.toISOString(),
+    rating: r.rating,
+    recipe: r.recipe.name,
+    who: r.nickname,
+    menu: r.menu?.name ?? null,
+    menuId: r.menu?.id ?? null,
+    comment: r.comment,
+  }));
 
   const afterIdx = nextMenuId == null ? -1 : upcoming.findIndex((m) => m.id === nextMenuId);
   const afterMenu = afterIdx >= 0 ? upcoming[afterIdx + 1] : undefined;
@@ -154,6 +135,7 @@ export async function getHubData(nextMenuId: number | null): Promise<HubData> {
   return {
     todos,
     news,
+    lastCook: cooks ? { recipe: cooks.recipe.name, recipeId: cooks.recipe.id, at: cooks.cookedAt.toISOString(), total: cooks.recipe.cookCount } : null,
     reviewDates: reviews.map((r) => r.createdAt.toISOString()),
     after: afterMenu?.date ? { id: afterMenu.id, name: afterMenu.name, date: afterMenu.date.toISOString() } : null,
   };

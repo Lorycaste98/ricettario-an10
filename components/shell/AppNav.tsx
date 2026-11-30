@@ -259,7 +259,10 @@ export function NavRail({ tone }: { tone: NavTone }) {
   const item = (i: Item) => <NavItem key={i.href} item={i} variant="rail" tone={tone} on={isActive(i)} onClick={onNavigate(i)} />;
 
   return (
-    <nav
+    // layoutRoot: barra fissa, il riquadro attivo si misura rispetto a lei e non alla pagina;
+    // senza, cambiando pagina da scorsa lo scroll entrava nel calcolo e il riquadro arrivava dal basso
+    <motion.nav
+      layoutRoot
       aria-label="Navigazione principale"
       className={clsx(
         "sticky top-0 z-40 hidden h-dvh shrink-0 flex-col items-center gap-2 pb-4 transition-colors duration-300 min-[700px]:flex",
@@ -279,7 +282,7 @@ export function NavRail({ tone }: { tone: NavTone }) {
       {before.map(item)}
       {after.map(item)}
       <div className="mt-auto flex w-full flex-col items-center">{you && item(you)}</div>
-    </nav>
+    </motion.nav>
   );
 }
 
@@ -291,7 +294,10 @@ export function TabBar({ tone }: { tone: NavTone }) {
   const item = (i: Item) => <NavItem key={i.href} item={i} variant="tab" tone={tone} on={isActive(i)} onClick={onNavigate(i)} />;
 
   return (
-    <nav
+    // layoutRoot: barra fissa, il riquadro attivo si misura rispetto a lei e non alla pagina;
+    // senza, cambiando pagina da scorsa lo scroll entrava nel calcolo e il riquadro arrivava dal basso
+    <motion.nav
+      layoutRoot
       aria-label="Navigazione principale"
       className={clsx("fixed inset-x-0 bottom-0 z-40 flex px-1 transition-colors duration-300 min-[700px]:hidden", t.bar, t.edgeTab, t.ring)}
       style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px), 0.5rem)", height: "calc(var(--tabs-h) + env(safe-area-inset-bottom, 0px))" }}
@@ -301,6 +307,6 @@ export function TabBar({ tone }: { tone: NavTone }) {
       {after.map(item)}
       {/* finché la sessione non è nota la quinta voce tiene il posto, vuota */}
       {you ? item(you) : <span aria-hidden className="flex-1" />}
-    </nav>
+    </motion.nav>
   );
 }

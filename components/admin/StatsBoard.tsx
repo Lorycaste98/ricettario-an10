@@ -13,6 +13,7 @@ import { ReorderList, ReorderRow } from "@/components/ui/ReorderList";
 import { FormError } from "@/components/admin/FormParts";
 import { GroceryBagIcon, PotIcon } from "@/components/icons";
 import { useLocalStore } from "@/lib/local-store";
+import { useScrollEdges } from "@/lib/use-scroll-edges";
 import type { StatItem, StatsData } from "@/lib/admin-stats";
 import { MenuScores, MonthBars, RatingDistribution, WeekdayBars } from "@/components/admin/StatsCharts";
 
@@ -282,7 +283,7 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
   // misura: larghezza della pagina e spazio fino al fondo dello schermo
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState<{ w: number; avail: number } | null>(null);
   const measure = useCallback(() => {
     const root = rootRef.current;
@@ -332,7 +333,7 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
   const pages: TileId[][] = [];
   for (let i = 0; i < shown.length; i += perPage) pages.push(shown.slice(i, i + perPage));
   const multi = pages.length > 1;
-  const tileH = box ? (phone ? box.avail : Math.floor((box.avail - (multi ? dotsH : 0) - GAP * (rows - 1)) / rows)) : 300;
+  const tileH = box ? Math.floor((box.avail - (multi ? dotsH : 0) - GAP * (rows - 1)) / rows) : 300;
 
   // pagina corrente della traccia (pallini / fila del telefono)
   const [page, setPage] = useState(0);
@@ -345,8 +346,10 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
       if (phone && pages[i]) setLastPhone(pages[i][0]);
     }
   };
-  // la fila dei nomi segue la casella mostrata
-  const chipsRef = useRef<HTMLDivElement>(null);
+  // la fila dei nomi segue la casella mostrata; sfumature ai lati di fila e caselle finché c'è altro
+  const chipsRef = useRef<HTMLDivElement | null>(null);
+  const [setChipsEl, chipsFade] = useScrollEdges(shown.length);
+  const [setTrackEl, trackFade] = useScrollEdges(pages.length, "1.25rem");
   useEffect(() => {
     const chip = chipsRef.current?.children[page] as HTMLElement | undefined;
     chip?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
@@ -416,7 +419,13 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
 
       {/* telefono: fila dei nomi sempre in vista */}
       {phone && shown.length > 1 && (
-        <div ref={chipsRef} className="-mx-(--main-px) flex gap-1.5 overflow-x-auto px-(--main-px) pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Statistiche">
+        <div
+          ref={(el) => {
+            chipsRef.current = el;
+            setChipsEl(el);
+          }}
+          style={chipsFade}
+          className="-mx-(--main-px) flex gap-1.5 overflow-x-auto px-(--main-px) pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Statistiche">
           {shown.map((id, i) => (
             <button
               key={id}
@@ -445,10 +454,13 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
           </div>
         ) : (
           <div
-            ref={trackRef}
+            ref={(el) => {
+              trackRef.current = el;
+              setTrackEl(el);
+            }}
+            style={{ gap: GAP, ...trackFade }}
             onScroll={onScroll}
             className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
-            style={{ gap: GAP }}
           >
             {pages.map((ids, pi) => (
               <div
@@ -464,13 +476,14 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
             ))}
           </div>
         )}
-        {multi && !phone && (
+        {/* pallini: quante pagine (sul telefono quante caselle) e dove sei */}
+        {multi && (
           <div className="flex h-5 items-center justify-center gap-2">
             {pages.map((_, i) => (
               <button
                 key={i}
                 type="button"
-                aria-label={`Pagina ${i + 1}`}
+                aria-label={phone ? TILE.get(shown[i])!.title : `Pagina ${i + 1}`}
                 aria-current={i === page || undefined}
                 onClick={() => goTo(i)}
                 className={clsx("hit-44 size-2.5 rounded-full transition-colors", i === page ? "bg-blu-800" : "bg-blu-200 hover:bg-blu-250")}

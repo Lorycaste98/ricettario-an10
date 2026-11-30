@@ -6,12 +6,18 @@ import { EmptyState } from "@/components/ds/Feedback";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { ReviewsBrowser } from "@/components/admin/ReviewsBrowser";
-import { MarkReviewsSeen } from "@/components/admin/HubNews";
 import type { AdminReview } from "@/components/admin/ReviewMiniCard";
 
 export const metadata: Metadata = { title: "Recensioni — Ricettario" };
 
-export default async function RecensioniPage() {
+/**
+ * Dall'hub («Ultimi voti») si arriva con `?menu=<id|senza>&ospite=<nome>` (gruppo e ospite aperti)
+ * o con `?nuove=1` (aperti i gruppi con voti nuovi).
+ */
+export default async function RecensioniPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
+  const focus = { menu: one(sp.menu), guest: one(sp.ospite), fresh: one(sp.nuove) === "1" };
   const session = await getSession();
   if (!session) redirect("/login");
 
@@ -46,7 +52,6 @@ export default async function RecensioniPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <MarkReviewsSeen />
       <PageHeader
         title="Recensioni"
         meta={`${totalReviews} recension${totalReviews === 1 ? "e" : "i"} degli ospiti${globalAvg ? ` · media ${globalAvg}` : ""}`}
@@ -56,7 +61,7 @@ export default async function RecensioniPage() {
           Gli ospiti votano dal link «Recensioni ospiti» nella pagina del menù.
         </EmptyState>
       ) : (
-        <ReviewsBrowser reviews={reviews} />
+        <ReviewsBrowser reviews={reviews} focus={focus} />
       )}
     </div>
   );
