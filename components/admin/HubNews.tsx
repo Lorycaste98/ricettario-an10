@@ -65,7 +65,7 @@ export function HubNews({ items, reviewDates }: { items: HubNewsItem[]; reviewDa
             </span>
           ) : null
         }
-        link={reviewDates.length ? { href: "/admin/recensioni", label: "Tutte" } : undefined}
+        link={reviewDates.length ? { href: "/admin/recensioni", label: "Recensioni" } : undefined}
       >
         Novità
       </HubCaption>

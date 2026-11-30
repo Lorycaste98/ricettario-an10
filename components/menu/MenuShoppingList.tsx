@@ -13,24 +13,9 @@ import { GroceryBagIcon } from "@/components/icons";
 import type { ShoppingListItem } from "@/lib/shopping-list";
 import type { MenuExtraItem } from "@/lib/types";
 import { useLocalStore } from "@/lib/local-store";
+import { EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked, shoppingCheckedKey } from "@/lib/shopping-list";
 
 const COLLAPSE_AT = 8;
-const EMPTY_CHECKED: ReadonlySet<string> = new Set();
-
-function storageKey(menuId: number) {
-  return `ricettario:shopping-list:${menuId}`;
-}
-
-function parseChecked(raw: string): ReadonlySet<string> {
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) return new Set();
-  return new Set(parsed.filter((x): x is string => typeof x === "string"));
-}
-
-function serializeChecked(value: ReadonlySet<string>): string {
-  return JSON.stringify([...value]);
-}
-
 function formatQty(n: number): string {
   if (Number.isInteger(n)) return String(n);
   return String(Math.round(n * 100) / 100);
@@ -57,10 +42,10 @@ export function MenuShoppingList({
 }) {
   const router = useRouter();
   const [checked, setChecked] = useLocalStore<ReadonlySet<string>>(
-    storageKey(menuId),
-    EMPTY_CHECKED,
-    parseChecked,
-    serializeChecked
+    shoppingCheckedKey(menuId),
+    EMPTY_SHOPPING_CHECKED,
+    parseShoppingChecked,
+    serializeShoppingChecked
   );
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);

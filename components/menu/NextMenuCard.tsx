@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import { CalendarDays, ChevronRight, Link2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useLocalStore } from "@/lib/local-store";
+import { EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked, shoppingCheckedKey } from "@/lib/shopping-list";
 import { resolveServeAt } from "@/lib/cook-schedule";
 import { GroceryBagIcon, PotIcon } from "@/components/icons";
 import { HiddenTag } from "@/components/ds/Tag";
@@ -51,15 +52,10 @@ function span(ms: number): { value: string; unit: string } {
 const clock = (t: number) =>
   new Date(t).toLocaleString("it-IT", { weekday: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", " alle");
 
-const parseKeys = (raw: string): string[] => {
-  const v: unknown = JSON.parse(raw);
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-};
 const parseCook = (raw: string): Record<string, { cooked?: boolean }> => {
   const v: unknown = JSON.parse(raw);
   return typeof v === "object" && v !== null ? (v as Record<string, { cooked?: boolean }>) : {};
 };
-const EMPTY_KEYS: string[] = [];
 const EMPTY_COOK: Record<string, { cooked?: boolean }> = {};
 
 function Meter({ label, done, total }: { label: string; done: number; total: number }) {
@@ -105,7 +101,7 @@ export function NextMenuCard({
 }) {
   const { isAdmin } = useAuth();
   const now = useNow();
-  const [checked] = useLocalStore(`ricettario:shopping-list:${menu.id}`, EMPTY_KEYS, parseKeys);
+  const [checked] = useLocalStore(shoppingCheckedKey(menu.id), EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked);
   const [cook] = useLocalStore(`ricettario:cook-mode:${menu.id}`, EMPTY_COOK, parseCook);
 
   const serve = resolveServeAt(menu.date, menu.servingTime);
@@ -130,7 +126,7 @@ export function NextMenuCard({
 
   const day = new Date(menu.date).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const keys = new Set(menu.shoppingKeys ?? []);
-  const bought = checked.filter((k) => keys.has(k)).length;
+  const bought = [...keys].filter((k) => checked.has(k)).length;
   const cooked = menu.recipeIds.filter((id) => cook[id]?.cooked).length;
 
   const backstage = tone === "backstage";

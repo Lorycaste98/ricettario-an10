@@ -39,6 +39,8 @@ export function SearchableSelect({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // spostamento a sinistra della tendina: un chip in fondo alla riga la farebbe uscire dallo schermo
+  const [shift, setShift] = useState(0);
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
 
@@ -70,7 +72,13 @@ export function SearchableSelect({
       >
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => {
+            if (!open && ref.current) {
+              const w = Math.min(320, window.innerWidth - 32);
+              setShift(Math.min(0, window.innerWidth - 16 - (ref.current.getBoundingClientRect().left + w)));
+            }
+            setOpen((o) => !o);
+          }}
           aria-expanded={open}
           className="flex h-full min-w-0 items-center gap-[0.4em] pl-[0.85em] pr-[0.6em]"
         >
@@ -86,7 +94,7 @@ export function SearchableSelect({
       </div>
 
       {open && (
-        <div className="absolute top-full left-0 z-50 mt-1 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-ctl border border-blu-150 bg-white shadow-[0_10px_30px_oklch(25%_0.038_228/.18)]">
+        <div style={{ left: shift }} className="absolute top-full z-50 mt-1 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-ctl border border-blu-150 bg-white shadow-[0_10px_30px_oklch(25%_0.038_228/.18)]">
           <div className="flex items-center gap-2 border-b border-blu-150 px-3">
             <Search className="size-4 shrink-0 text-grigio" aria-hidden />
             <input

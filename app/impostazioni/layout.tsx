@@ -13,7 +13,7 @@ export default async function ImpostazioniLayout({ children }: { children: React
   if (!session) return <>{children}</>;
   const overview = await getAdminOverview();
   return (
-    <AdminFrame overview={overview} isSuperAdmin={session.role === "SUPERADMIN"}>
+    <AdminFrame overview={overview} isSuperAdmin={session.role === "SUPERADMIN"} username={session.username}>
       {children}
     </AdminFrame>
   );

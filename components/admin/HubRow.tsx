@@ -19,6 +19,7 @@ export function HubRow({
   count,
   value,
   onClick,
+  current,
 }: {
   href: string;
   icon: ComponentType<{ className?: string }>;
@@ -28,9 +29,19 @@ export function HubRow({
   count?: number;
   value?: string;
   onClick?: () => void;
+  /** pagina in cui sei (menù delle sezioni nelle sotto-pagine): «qui» al posto della freccia */
+  current?: boolean;
 }) {
   return (
-    <Link href={href} onClick={onClick} className="flex min-h-13 items-center gap-3 px-3.5 py-2.5 transition-colors first:rounded-t-card last:rounded-b-card hover:bg-blu-50">
+    <Link
+      href={href}
+      onClick={onClick}
+      aria-current={current ? "page" : undefined}
+      className={clsx(
+        "flex min-h-13 items-center gap-3 px-3.5 py-2.5 transition-colors first:rounded-t-card last:rounded-b-card",
+        current ? "bg-adm-100" : "hover:bg-blu-50"
+      )}
+    >
       <span className={clsx("flex size-9 shrink-0 items-center justify-center rounded-[0.65rem]", AREA_CLS[area].bg, AREA_CLS[area].text)}>
         <Icon className="size-[1.1rem]" />
       </span>
@@ -44,7 +55,11 @@ export function HubRow({
         </span>
       )}
       {value !== undefined && <span className="tabular shrink-0 font-bold text-blu-800">{value}</span>}
-      <ChevronRight className="size-4 shrink-0 text-grigio-chiaro" aria-hidden />
+      {current ? (
+        <span className="shrink-0 text-[0.75rem] font-bold text-adm-900">qui</span>
+      ) : (
+        <ChevronRight className="size-4 shrink-0 text-grigio-chiaro" aria-hidden />
+      )}
     </Link>
   );
 }

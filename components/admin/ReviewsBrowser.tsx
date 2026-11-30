@@ -76,10 +76,10 @@ function buildGroups(reviews: AdminReview[], groupBy: GroupBy): Group[] {
 }
 
 const GROUP_LABELS: { key: GroupBy; label: string }[] = [
-  { key: "recipe", label: "Ricetta" },
   { key: "menu", label: "Menù" },
+  { key: "recipe", label: "Ricetta" },
   { key: "date", label: "Data" },
-  { key: "none", label: "Nessuno" },
+  { key: "none", label: "Niente" },
 ];
 
 export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[] }) {
@@ -88,7 +88,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
   const [recipeId, setRecipeId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<string | null>(null);
-  const [groupBy, setGroupBy] = useState<GroupBy>("recipe");
+  const [groupBy, setGroupBy] = useState<GroupBy>("menu");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -174,14 +174,15 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
           </button>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      {/* sotto i 620px l'etichetta sta sopra e le quattro scelte prendono tutta la riga */}
+      <div className="flex flex-col gap-1.5 @min-[620px]:flex-row @min-[620px]:items-center @min-[620px]:gap-3">
         <span className="text-[0.8125rem] font-semibold text-grigio">Raggruppa per</span>
         <Segmented<GroupBy>
           label="Raggruppa per"
           value={groupBy}
           onChange={setGroupBy}
           options={GROUP_LABELS.map((g) => ({ value: g.key, label: g.label }))}
-          className="min-w-0 flex-1 @min-[620px]:max-w-md"
+          className="w-full min-w-0 @min-[620px]:w-auto @min-[620px]:max-w-md @min-[620px]:flex-1"
         />
       </div>
 

@@ -1,5 +1,5 @@
 import { Skeleton } from "@/components/ds/Progress";
-import { backLinkCls } from "@/components/ui/BackLink";
+import { backLinkCls } from "@/components/ui/back-link-classes";
 import { PageLoader } from "@/components/brand/An10Loader";
 
 /** Caricamento della modalità cucina: testata 9.5, timeline (13.6) e card con il passo corrente (8.7). */

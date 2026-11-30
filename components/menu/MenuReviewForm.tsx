@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AlertCircle, Ban, Check, ChevronRight, MessageSquarePlus, UserPlus } from "lucide-react";
+import { AlertCircle, Ban, Check, MessageSquarePlus, UserPlus } from "lucide-react";
 import { clsx } from "clsx";
 import { Field, TextInput, TextArea } from "@/components/ds/Field";
 import { Button } from "@/components/ds/Button";
@@ -16,11 +16,12 @@ import { clearLocalStore, useLocalStore } from "@/lib/local-store";
  * (mockup `docs/design/schermate/8-vota-v2.html`, pensato per il telefono):
  * - nome facoltativo; piatti **per portata** (`groups`, dal foglio «Per gli ospiti»);
  * - scheda per piatto: miniatura (o piatto vuoto), nome, voto 4.12 a barra (due righe su schede
- *   strette), «1 · non mi è piaciuto / memorabile · 10» sotto, «Non l'ho provata», «Commento»;
+ *   strette), «1 · pessimo / perfetto · 10» sotto, «Non l'ho provata», «Commento»;
  * - votato → dopo 600 ms la scheda **si chiude in una riga** (voto nel pallino oro, «Cambia») e la
  *   prossima aperta scorre in vista; non provata → riga tratteggiata con «Annulla»;
  * - barra fissa in fondo (piena, senza sfumatura): «3 di 8 piatti votati», tacche, «Invia»;
- *   con piatti senza voto chiede conferma (foglio con i piatti, toccandoli ci si va);
+ *   «Invia» apre sempre il **riepilogo** (foglio compatto: ogni voto col commento su una riga,
+ *   i non provati, i piatti senza voto toccabili) e si conferma da lì;
  * - invio: bottone fermo «Invio…»; se manca la rete il bottone diventa «Riprova» e i voti restano
  *   sul telefono (bozza in `ricettario:review-draft:{token}`, tolta a invio riuscito);
  * - grazie: riepilogo dei voti, saluto dello chef, «Rivedi il menù della serata» (`/ospiti/[token]`).
@@ -175,8 +176,11 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (sending) return;
-    if (missing.length && rated.length) setAsking(true);
-    else void send();
+    if (!rated.length) {
+      setError({ network: false, text: "Vota almeno un piatto prima di inviare." });
+      return;
+    }
+    setAsking(true);
   };
 
   if (done) {
@@ -267,8 +271,8 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         <div>
           <RatingInput variant="bar" value={entry.rating || null} onChange={(r) => setRating(recipe.id, r)} label={`Voto per ${recipe.name}, da 1 a 10`} />
           <p aria-hidden className="mt-1 flex justify-between text-[0.75rem] text-grigio">
-            <span>1 · non mi è piaciuto</span>
-            <span>memorabile · 10</span>
+            <span>1 · pessimo</span>
+            <span>perfetto · 10</span>
           </p>
         </div>
         {entry.showComment && (
@@ -354,32 +358,71 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         </div>
       </div>
 
-      <Modal open={asking} onClose={() => setAsking(false)} title={`${missing.length} ${missing.length === 1 ? "piatto" : "piatti"} senza voto`} variant="sheet" size="md"
+      {/* riepilogo prima dell'invio: righe basse, commento su una riga, tutto senza scorrere */}
+      <Modal
+        open={asking}
+        onClose={() => setAsking(false)}
+        title="Controlla i tuoi voti"
+        variant="sheet"
+        size="md"
         footer={
-          <div className="grid w-full grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => setAsking(false)}>Torna ai piatti</Button>
-            <Button onClick={() => void send()}>Invia {rated.length} vot{rated.length === 1 ? "o" : "i"}</Button>
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              Modifica
+            </Button>
+            <Button onClick={() => void send()}>
+              Invia {rated.length} vot{rated.length === 1 ? "o" : "i"}
+            </Button>
           </div>
         }
       >
-        <p className="text-grigio">Puoi votarli adesso o inviare solo quelli che hai votato.</p>
-        <ul className="mt-3 border-t border-blu-150">
-          {missing.map((r) => (
-            <li key={r.id} className="border-b border-blu-150">
-              <button
-                type="button"
-                onClick={() => {
-                  setAsking(false);
-                  setTimeout(() => refs.current.get(r.id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-                }}
-                className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-semibold text-blu-700"
-              >
-                {r.name}
-                <ChevronRight className="size-4 shrink-0 text-grigio-chiaro" aria-hidden />
-              </button>
-            </li>
-          ))}
+        <p className="text-[0.875rem] text-grigio">
+          Firmati come <b className="text-blu-950">{draft.nickname.trim() || "Ospite"}</b>
+        </p>
+        <ul className="mt-2 border-t border-blu-150">
+          {rated.map((r) => {
+            const e = entryFor(r.id);
+            return (
+              <li key={r.id} className="flex items-center gap-2.5 border-b border-blu-150 py-1.5">
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-[0.9375rem] font-semibold">{r.name}</span>
+                  {e.comment.trim() && <span className="block truncate text-[0.8125rem] text-grigio">«{e.comment.trim()}»</span>}
+                </span>
+                <span
+                  className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[0.8125rem] font-extrabold text-giallo-ink"
+                  aria-label={`voto ${e.rating}`}
+                >
+                  {e.rating}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+        {skippedList.length > 0 && (
+          <p className="mt-2 text-[0.8125rem] text-grigio">
+            Non {skippedList.length === 1 ? "provato" : "provati"}: {skippedList.map((r) => r.name).join(", ")}
+          </p>
+        )}
+        {missing.length > 0 && (
+          <div className="mt-2.5 rounded-ctl bg-blu-100 px-3 py-2 text-[0.8125rem]">
+            <b>Senza voto ({missing.length}):</b>{" "}
+            {missing.map((r, i) => (
+              <span key={r.id}>
+                {i > 0 && ", "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAsking(false);
+                    setTimeout(() => refs.current.get(r.id)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+                  }}
+                  className="font-semibold text-blu-700 underline underline-offset-2"
+                >
+                  {r.name}
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </Modal>
     </form>
   );

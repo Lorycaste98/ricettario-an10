@@ -50,3 +50,17 @@ export function buildShoppingList(recipes: ShoppingListRecipe[]): ShoppingListIt
 
   return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "it"));
 }
+
+/**
+ * Spunte «comprato» della lista spesa di un menù (localStorage). Chiave, lettura e scrittura
+ * condivise fra `MenuShoppingList` e la scheda del prossimo servizio: `useLocalStore` tiene un
+ * valore per chiave, quindi chi legge la stessa chiave deve usare lo **stesso** formato (un Set).
+ */
+export const shoppingCheckedKey = (menuId: number) => `ricettario:shopping-list:${menuId}`;
+export const EMPTY_SHOPPING_CHECKED: ReadonlySet<string> = new Set();
+export function parseShoppingChecked(raw: string): ReadonlySet<string> {
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) return new Set();
+  return new Set(parsed.filter((x): x is string => typeof x === "string"));
+}
+export const serializeShoppingChecked = (value: ReadonlySet<string>) => JSON.stringify([...value]);
