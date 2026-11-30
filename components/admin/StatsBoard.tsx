@@ -11,12 +11,14 @@ import { Modal } from "@/components/ui/Modal";
 import { FormError } from "@/components/admin/FormParts";
 import { GroceryBagIcon, PotIcon } from "@/components/icons";
 import type { StatItem, StatsData } from "@/lib/admin-stats";
+import { StatsCharts } from "@/components/admin/StatsCharts";
 
 /**
  * 13.3 · Statistiche (`/admin/statistiche`), rifatte il 30/11/2026: non più un grafico alla volta
  * dietro una tendina ma **classifiche affiancate** che si leggono sul telefono senza nomi tagliati.
  * - in cima il periodo (Mese · 3 mesi · Anno · Tutto + intervallo a mano) e i numeri del periodo;
- * - schede (1 colonna, 2 da 760px di contenitore): Più cucinate, Più apprezzate dagli ospiti,
+ * - grafici nel tempo e dei voti (`StatsCharts`, Observable Plot);
+ * - classifiche (1 colonna, 2 da 760px di contenitore): Più cucinate, Più apprezzate dagli ospiti,
  *   Ingredienti più usati (× = togli dalle statistiche), Categorie, Tag;
  * - ogni riga: nome (link alla ricetta dove c'è) · valore, sotto una barra sottile in proporzione;
  *   un solo colore per scheda (quello del suo significato), niente legenda: il valore è scritto.
@@ -231,6 +233,10 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
           <div className="col-span-2 @min-[760px]:col-span-1">
             <Kpi label={all ? "Ricette" : "Ricette aggiunte"} value={fmt(t.recipes)} sub={all ? "nel ricettario" : "nel periodo"} />
           </div>
+        </div>
+
+        <div className="grid items-start gap-(--gap) @min-[760px]:grid-cols-2">
+          <StatsCharts months={data.months} ratingDist={data.ratingDist} menuScores={data.menuScores} all={all} />
         </div>
 
         <div className="grid items-start gap-(--gap) @min-[760px]:grid-cols-2">

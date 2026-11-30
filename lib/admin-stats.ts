@@ -4,7 +4,9 @@
  * - categorie, tag, ingredienti: ricette **aggiunte** nel periodo (`Recipe.createdAt`), veloci escluse;
  * - cotture: eventi `CookLog` nel periodo; senza periodo il contatore storico `cookCount`
  *   (le cotture prima della tabella CookLog vivono solo lì);
- * - voti degli ospiti: recensioni arrivate nel periodo; «più apprezzati» = media più alta con almeno 2 voti.
+ * - voti degli ospiti: recensioni arrivate nel periodo; «più apprezzati» = media più alta con almeno 2 voti;
+ * - grafici (`StatsCharts`): cotture e voti **per mese** (mesi vuoti compresi, al massimo gli ultimi 24),
+ *   quanti voti per ogni numero da 1 a 10, voto medio di ogni menù con la sua data.
  */
 import "server-only";
 import { db } from "@/lib/db";
@@ -20,6 +22,23 @@ export interface StatItem {
   note?: string;
 }
 
+export interface MonthPoint {
+  /** «YYYY-MM» */
+  month: string;
+  cooks: number;
+  reviews: number;
+  avg: number | null;
+}
+
+export interface MenuScore {
+  id: number;
+  name: string;
+  /** ISO, giorno del menù (o del primo voto se il menù non ha data) */
+  date: string;
+  avg: number;
+  count: number;
+}
+
 export interface StatsData {
   totals: { cooks: number; recipes: number; reviews: number; avg: number | null };
   topCooked: StatItem[];
@@ -27,6 +46,23 @@ export interface StatsData {
   topIngredients: StatItem[];
   topCategories: StatItem[];
   topTags: StatItem[];
+  months: MonthPoint[];
+  /** indice 0 = voto 1 … indice 9 = voto 10 */
+  ratingDist: number[];
+  menuScores: MenuScore[];
+}
+
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
+/** Mesi da `from` a `to` compresi, al massimo gli ultimi 24 */
+function monthSpan(from: Date, to: Date) {
+  const out: string[] = [];
+  const d = new Date(from.getFullYear(), from.getMonth(), 1);
+  while (d <= to) {
+    out.push(monthKey(d));
+    d.setMonth(d.getMonth() + 1);
+  }
+  return out.slice(-24);
 }
 
 const TAKE = 15;
@@ -57,7 +93,7 @@ export async function getStats(range: { gte?: Date; lte?: Date } | null): Promis
     .findMany({ where: { excludedFromStats: true }, select: { name: true } })
     .then((rows) => rows.map((r) => r.name));
 
-  const [categories, catCounts, tags, tagCounts, ingredients, recipes, reviewAgg, ratedRaw, cooked] = await Promise.all([
+  const [categories, catCounts, tags, tagCounts, ingredients, recipes, reviewAgg, ratedRaw, cooked, logDates, reviewRows] = await Promise.all([
     db.category.findMany({ select: { id: true, name: true, color: true } }),
     db.recipeCategory.groupBy({ by: ["categoryId"], where: { recipe: recipeWhere }, _count: { categoryId: true } }),
     db.tag.findMany({ select: { id: true, name: true } }),
@@ -87,7 +123,50 @@ export async function getStats(range: { gte?: Date; lte?: Date } | null): Promis
       : db.recipe
           .findMany({ where: { cookCount: { gt: 0 } }, orderBy: { cookCount: "desc" }, select: { id: true, cookCount: true } })
           .then((rows) => rows.map((r) => ({ recipeId: r.id, _count: { recipeId: r.cookCount } }))),
+    db.cookLog.findMany({ where: range ? { cookedAt: range } : undefined, select: { cookedAt: true } }),
+    db.review.findMany({
+      where: range ? { createdAt: range } : undefined,
+      select: { createdAt: true, rating: true, menu: { select: { id: true, name: true, date: true } } },
+    }),
   ]);
+
+  // ── andamento per mese ──
+  const firstSeen = [...logDates.map((l) => l.cookedAt), ...reviewRows.map((r) => r.createdAt)].reduce<Date | null>(
+    (min, d) => (!min || d < min ? d : min),
+    null
+  );
+  const start = range?.gte ?? firstSeen ?? new Date();
+  const end = range?.lte && range.lte < new Date() ? range.lte : new Date();
+  const months: MonthPoint[] = monthSpan(start, end).map((month) => ({ month, cooks: 0, reviews: 0, avg: null }));
+  const byMonth = new Map(months.map((m) => [m.month, m]));
+  const sums = new Map<string, number>();
+  for (const l of logDates) {
+    const m = byMonth.get(monthKey(l.cookedAt));
+    if (m) m.cooks++;
+  }
+  for (const r of reviewRows) {
+    const k = monthKey(r.createdAt);
+    const m = byMonth.get(k);
+    if (!m) continue;
+    m.reviews++;
+    sums.set(k, (sums.get(k) ?? 0) + r.rating);
+  }
+  for (const m of months) if (m.reviews) m.avg = Math.round(((sums.get(m.month) ?? 0) / m.reviews) * 10) / 10;
+
+  // ── distribuzione dei voti e voto per menù ──
+  const ratingDist = Array.from({ length: 10 }, () => 0);
+  const perMenu = new Map<number, { name: string; date: Date; sum: number; count: number }>();
+  for (const r of reviewRows) {
+    if (r.rating >= 1 && r.rating <= 10) ratingDist[r.rating - 1]++;
+    if (!r.menu) continue;
+    const cur = perMenu.get(r.menu.id) ?? { name: r.menu.name, date: r.menu.date ?? r.createdAt, sum: 0, count: 0 };
+    cur.sum += r.rating;
+    cur.count++;
+    perMenu.set(r.menu.id, cur);
+  }
+  const menuScores: MenuScore[] = [...perMenu.entries()]
+    .map(([id, m]) => ({ id, name: m.name, date: m.date.toISOString(), avg: Math.round((m.sum / m.count) * 10) / 10, count: m.count }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   const rated = ratedRaw
     .filter((r) => r._count.recipeId >= 2 && r._avg.rating != null)
@@ -128,5 +207,8 @@ export async function getStats(range: { gte?: Date; lte?: Date } | null): Promis
       .filter((t) => t.value > 0)
       .sort(byValue)
       .slice(0, TAKE),
+    months,
+    ratingDist,
+    menuScores,
   };
 }
