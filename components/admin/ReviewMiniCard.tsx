@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { BookOpen, ChevronDown, MessageSquareText, Trash2 } from "lucide-react";
-import { IconButton } from "@/components/ds/Button";
+import { Button } from "@/components/ds/Button";
 import { ClocheIcon } from "@/components/icons";
 
 export interface AdminReview {
@@ -26,7 +26,8 @@ const chipCls = "inline-flex h-[1.75em] min-w-0 max-w-full items-center gap-[0.3
 /**
  * Card recensione compatta (admin, restyle fase 5). A colpo d'occhio: voto (pallino oro, come in
  * dashboard), autore, data, ricetta e menù (nascondibili se la lista è già raggruppata per quella
- * dimensione). Il commento si apre al tocco, solo se c'è.
+ * dimensione). Il bottone a destra apre il commento (se c'è) e «Elimina»: il cestino non sta più
+ * in vista su ogni card (30/11/2026, critica Impeccable).
  */
 export function ReviewMiniCard({
   review,
@@ -52,11 +53,15 @@ export function ReviewMiniCard({
           <p className="truncate font-bold">{review.nickname}</p>
           <p className="text-(length:--fs-meta) text-grigio">{formatDate(review.createdAt)}</p>
         </div>
-        {onDelete && (
-          <IconButton label="Elimina recensione" tone="danger" size="row" onClick={onDelete}>
-            <Trash2 />
-          </IconButton>
-        )}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={open ? "Chiudi" : comment ? "Apri commento e azioni" : "Apri azioni"}
+          className="hit-44 flex size-[1.875rem] shrink-0 items-center justify-center rounded-[0.5625rem] text-grigio hover:bg-blu-100"
+        >
+          {comment ? <MessageSquareText className="size-4" aria-hidden /> : <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />}
+        </button>
       </div>
 
       {(showRecipe || (showMenu && review.menu)) && (
@@ -82,19 +87,15 @@ export function ReviewMiniCard({
         </div>
       )}
 
-      {comment && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-blu-600 hover:underline"
-          >
-            <MessageSquareText className="size-4" aria-hidden />
-            {open ? "Nascondi commento" : "Commento"}
-            <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
-          </button>
-          {open && <p className="mt-1.5 rounded-[0.625rem] bg-blu-50 p-2.5 text-[0.875rem] leading-relaxed whitespace-pre-wrap">{comment}</p>}
+      {/* aperta: commento intero e, solo qui, l'eliminazione */}
+      {open && (
+        <div className="flex flex-col gap-2">
+          {comment && <p className="rounded-[0.625rem] bg-blu-50 p-2.5 text-(length:--fs-ctl) leading-relaxed whitespace-pre-wrap">{comment}</p>}
+          {onDelete && (
+            <Button variant="ghost" size="sm" icon={<Trash2 />} onClick={onDelete} className="self-start text-rosa!">
+              Elimina
+            </Button>
+          )}
         </div>
       )}
     </div>

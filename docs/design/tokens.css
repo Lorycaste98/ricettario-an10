@@ -47,6 +47,7 @@
   --fs-step:clamp(1.0625rem, calc(1.0625rem + 5 * var(--f)), 1.375rem);
   --fs-body:clamp(0.9375rem, calc(0.9375rem + 1 * var(--f)), 1rem);
   --fs-meta:clamp(0.75rem, calc(0.75rem + 1 * var(--f)), 0.8125rem);
+  --fs-ctl:0.875rem;
   --fs-timer:clamp(1.625rem, calc(1.625rem + 10 * var(--f)), 2.25rem);
   --gap:clamp(0.75rem, calc(0.75rem + 10 * var(--f)), 1.375rem);
   --pad:clamp(0.875rem, calc(0.875rem + 10 * var(--f)), 1.5rem);

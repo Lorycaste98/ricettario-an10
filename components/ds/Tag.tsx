@@ -85,8 +85,8 @@ export function StepKindTag({ kind, duration }: { kind: keyof typeof KIND; durat
 /** 6.2 · media voti ospiti (+ numero di recensioni) */
 export function GuestRatingTag({ value, count }: { value: number; count?: number }) {
   return (
-    <Tag tone="gold" icon={<Star />} title={count ? `Media ${value.toFixed(1)} su ${count} recensioni` : undefined}>
-      <span className="tabular">{value.toFixed(1)}{count ? ` · ${count}` : ""}</span>
+    <Tag tone="gold" icon={<Star />} title={count ? `Media ${value.toFixed(1).replace(".", ",")} su ${count} recensioni` : undefined}>
+      <span className="tabular">{value.toFixed(1).replace(".", ",")}{count ? ` · ${count}` : ""}</span>
     </Tag>
   );
 }

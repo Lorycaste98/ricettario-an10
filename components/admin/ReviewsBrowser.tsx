@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarDays, ChevronRight, NotebookPen, SearchX } from "lucide-react";
+import { BookOpen, CalendarDays, ChevronRight, NotebookPen, SearchX, Trash2 } from "lucide-react";
+import { IconButton } from "@/components/ds/Button";
 import { EmptyState } from "@/components/ds/Feedback";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { SearchField } from "@/components/ds/Field";
@@ -53,7 +54,7 @@ function buildGroups(reviews: AdminReview[], groupBy: GroupBy): Group[] {
       kind = "recipe";
     } else if (groupBy === "menu") {
       key = r.menu ? `m${r.menu.id}` : NO_MENU;
-      title = r.menu ? r.menu.name : "Note personali";
+      title = r.menu ? r.menu.name : "Senza menù";
       href = r.menu ? `/menu/${r.menu.id}` : null;
       kind = "menu";
     } else {
@@ -89,7 +90,8 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
   const [menuId, setMenuId] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<GroupBy>("menu");
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // gruppi: il primo (il più recente) parte aperto, gli altri chiusi; `toggled` = quelli cambiati a mano
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -102,7 +104,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
       const rk = String(r.recipe.id);
       recipes.set(rk, { value: rk, label: r.recipe.name, count: (recipes.get(rk)?.count ?? 0) + 1 });
       const mk = r.menu ? String(r.menu.id) : NO_MENU;
-      const mlabel = r.menu ? r.menu.name : "Note personali (senza menù)";
+      const mlabel = r.menu ? r.menu.name : "Senza menù";
       menus.set(mk, { value: mk, label: mlabel, count: (menus.get(mk)?.count ?? 0) + 1 });
       const dk = dayKey(r.createdAt);
       const prev = dates.get(dk);
@@ -114,7 +116,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
       menuOptions: Array.from(menus.values()).sort(byLabel),
       dateOptions: Array.from(dates.entries())
         .sort((a, b) => new Date(b[1].iso).getTime() - new Date(a[1].iso).getTime())
-        .map(([value, d]): SelectOption => ({ value, label: `${d.label} · ${d.count}` })),
+        .map(([value, d]): SelectOption => ({ value, label: d.label, count: d.count })),
     };
   }, [reviews]);
 
@@ -146,7 +148,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
   };
 
   const toggle = (key: string) =>
-    setCollapsed((c) => {
+    setToggled((c) => {
       const next = new Set(c);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -169,7 +171,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
         <SearchableSelect label="Menù" options={menuOptions} value={menuId} onChange={setMenuId} placeholder="Tutti i menù" searchPlaceholder="Cerca menù…" />
         <SearchableSelect label="Data" options={dateOptions} value={dateFilter} onChange={setDateFilter} placeholder="Tutte le date" searchPlaceholder="Cerca data…" />
         {hasFilters && (
-          <button type="button" onClick={resetFilters} className="ml-auto rounded-[0.5rem] px-2 py-1 text-[0.875rem] font-semibold text-blu-600 hover:bg-blu-100">
+          <button type="button" onClick={resetFilters} className="ml-auto rounded-[0.5rem] px-2 py-1 text-(length:--fs-ctl) font-semibold text-blu-600 hover:bg-blu-100">
             Azzera filtri
           </button>
         )}
@@ -197,8 +199,8 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-2.5">
-          {groups.map((g) => {
-            const isCollapsed = collapsed.has(g.key);
+          {groups.map((g, gi) => {
+            const isCollapsed = (gi === 0) === toggled.has(`${groupBy}:${g.key}`);
             const grid = (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2.5">
                 {g.reviews.map((r) => (
@@ -219,7 +221,7 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
                 <div className="flex min-h-12 items-center gap-2 pr-3">
                   <button
                     type="button"
-                    onClick={() => toggle(g.key)}
+                    onClick={() => toggle(`${groupBy}:${g.key}`)}
                     aria-expanded={!isCollapsed}
                     aria-label={`${isCollapsed ? "Apri" : "Chiudi"} ${g.title}`}
                     className="flex h-12 shrink-0 items-center gap-2 pl-3 text-grigio"
@@ -232,13 +234,18 @@ export function ReviewsBrowser({ reviews: allReviews }: { reviews: AdminReview[]
                       {g.title}
                     </Link>
                   ) : (
-                    <button type="button" onClick={() => toggle(g.key)} className="min-w-0 flex-1 truncate text-left font-bold">
+                    <button type="button" onClick={() => toggle(`${groupBy}:${g.key}`)} className="min-w-0 flex-1 truncate text-left font-bold">
                       {g.title}
                     </button>
                   )}
                   <GuestRatingTag value={avgOf(g.reviews)} count={g.reviews.length} />
                 </div>
-                {!isCollapsed && <div className="border-t border-blu-150 bg-adm-50 p-2.5">{grid}</div>}
+                {!isCollapsed &&
+                  (groupBy === "menu" ? (
+                    <GuestRows reviews={g.reviews} onDelete={setConfirmId} />
+                  ) : (
+                    <div className="border-t border-blu-150 bg-adm-50 p-2.5">{grid}</div>
+                  ))}
               </section>
             );
           })}
@@ -263,4 +270,69 @@ function GroupIcon({ kind, hasMenu }: { kind: GroupBy; hasMenu: boolean }) {
   if (kind === "menu")
     return hasMenu ? <ClocheIcon className="size-4 shrink-0 text-area-menu" aria-hidden /> : <NotebookPen className="size-4 shrink-0" aria-hidden />;
   return null;
+}
+
+/**
+ * Dentro un menù: **un ospite per riga** («Ospite 1 · 4 voti · media 9,3»), toccata mostra i suoi
+ * piatti con voto e commento; l'eliminazione sta lì dentro, riga per riga (con conferma).
+ */
+function GuestRows({ reviews, onDelete }: { reviews: AdminReview[]; onDelete: (id: number) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const guests = new Map<string, AdminReview[]>();
+  for (const r of reviews) guests.set(r.nickname, [...(guests.get(r.nickname) ?? []), r]);
+  return (
+    <ul className="divide-y divide-blu-150 border-t border-blu-150">
+      {[...guests.entries()].map(([name, rs]) => {
+        const isOpen = open === name;
+        const avg = avgOf(rs).toFixed(1).replace(".", ",");
+        const comments = rs.filter((r) => r.comment?.trim()).length;
+        return (
+          <li key={name}>
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : name)}
+              aria-expanded={isOpen}
+              className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-blu-50"
+            >
+              <ChevronRight className={`size-4 shrink-0 text-grigio transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{name}</span>
+                <span className="block text-(length:--fs-meta) text-grigio">
+                  {rs.length} {rs.length === 1 ? "voto" : "voti"}
+                  {comments > 0 && ` · ${comments} ${comments === 1 ? "commento" : "commenti"}`} · {dayLabel(rs[0].createdAt)}
+                </span>
+              </span>
+              <span className="tabular flex h-8 min-w-11 shrink-0 items-center justify-center rounded-full bg-oro-50 px-2 font-bold text-giallo-ink" aria-label={`media ${avg}`}>
+                {avg}
+              </span>
+            </button>
+            {isOpen && (
+              <ul className="border-t border-blu-150 bg-adm-50 px-3 py-1">
+                {rs.map((r) => (
+                  <li key={r.id} className="flex items-start gap-2.5 py-2">
+                    <span className="tabular mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[0.8125rem] font-bold text-giallo-ink" aria-label={`voto ${r.rating}`}>
+                      {r.rating}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      {r.recipe.quick ? (
+                        <span className="block font-semibold">{r.recipe.name}</span>
+                      ) : (
+                        <Link href={`/ricette/${r.recipe.id}`} className="block font-semibold hover:underline">
+                          {r.recipe.name}
+                        </Link>
+                      )}
+                      {r.comment?.trim() && <span className="mt-0.5 block text-(length:--fs-meta) whitespace-pre-wrap text-blu-950">«{r.comment.trim()}»</span>}
+                    </span>
+                    <IconButton label={`Elimina il voto di ${name} su ${r.recipe.name}`} tone="danger" size="row" onClick={() => onDelete(r.id)}>
+                      <Trash2 />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }

@@ -241,7 +241,7 @@ function Tile({ def, data, all, height, onOpen }: { def: TileDef; data: StatsDat
           <button
             type="button"
             onClick={() => onOpen(def.id)}
-            className="hit-44 -mr-1 inline-flex shrink-0 items-center gap-0.5 rounded-[0.5rem] px-1.5 py-1 text-[0.875rem] font-semibold text-blu-700 hover:bg-blu-50"
+            className="hit-44 -mr-1 inline-flex shrink-0 items-center gap-0.5 rounded-[0.5rem] px-1.5 py-1 text-(length:--fs-ctl) font-semibold text-blu-700 hover:bg-blu-50"
           >
             Tutte <ChevronRight className="size-4" aria-hidden />
           </button>
@@ -425,7 +425,7 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
               aria-selected={i === page}
               onClick={() => goTo(i)}
               className={clsx(
-                "hit-44 h-(--h-sm) shrink-0 rounded-full border px-3 text-[0.875rem] font-semibold whitespace-nowrap transition-colors",
+                "hit-44 h-(--h-sm) shrink-0 rounded-full border px-3 text-(length:--fs-ctl) font-semibold whitespace-nowrap transition-colors",
                 i === page ? "border-blu-800 bg-blu-800 text-white" : "border-blu-200 bg-white text-blu-950"
               )}
             >
@@ -486,7 +486,7 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
           <>
             <p className="mb-2 text-(length:--fs-meta) text-grigio">{fullDef.hint(all, data)}</p>
             <Ranking {...fullRank} />
-            {fullRank.footer && <p className="mt-3 text-[0.875rem]">{fullRank.footer}</p>}
+            {fullRank.footer && <p className="mt-3 text-(length:--fs-ctl)">{fullRank.footer}</p>}
           </>
         )}
       </Modal>
@@ -506,7 +506,7 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
           </div>
         }
       >
-        <p className="mb-3 text-[0.875rem] text-grigio">
+        <p className="mb-3 text-(length:--fs-ctl) text-grigio">
           Vale solo su questo dispositivo.{" "}
           {phone ? "Sul telefono si vedono una alla volta, da sfogliare." : `Su questo schermo ne stanno ${perPage} per pagina; le altre vanno nella pagina accanto.`}
         </p>

@@ -28,7 +28,7 @@ export function RatingMedal({
         muted ? "bg-blu-120 text-grigio" : "bg-giallo-400 text-blu-950",
         className
       )}
-      title={`Media ${value.toFixed(1)} su ${count} ${count === 1 ? "recensione" : "recensioni"}`}
+      title={`Media ${value.toFixed(1).replace(".", ",")} su ${count} ${count === 1 ? "recensione" : "recensioni"}`}
     >
       {/* stella del progetto: cinque punte arrotondate, giallo più scuro, dietro il numero */}
       <svg viewBox="0 0 100 100" aria-hidden className={clsx("absolute inset-[9%] size-[82%]", muted ? "text-blu-200" : "text-[oklch(81%_0.165_86)]")}>
@@ -40,7 +40,7 @@ export function RatingMedal({
           d="M50 7 L62.3 35.4 L93.1 38.2 L69.9 58.6 L76.6 88.8 L50 73 L23.4 88.8 L30.1 58.6 L6.9 38.2 L37.7 35.4 Z"
         />
       </svg>
-      <span className="relative">{value.toFixed(1)}</span>
+      <span className="relative">{value.toFixed(1).replace(".", ",")}</span>
     </span>
   );
 }

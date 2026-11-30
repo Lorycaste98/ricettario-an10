@@ -16,9 +16,9 @@ import { clearLocalStore, useLocalStore } from "@/lib/local-store";
  * (mockup `docs/design/schermate/8-vota-v2.html`, pensato per il telefono):
  * - nome facoltativo; piatti **per portata** (`groups`, dal foglio «Per gli ospiti»);
  * - scheda per piatto: miniatura (o piatto vuoto), nome, voto 4.12 a barra (due righe su schede
- *   strette), «1 · non fa per me / perfetto · 10» sotto, «Non l'ho provata», «Commento»;
+ *   strette), «1 · non riuscito / perfetto · 10» sotto, «Non l'ho provato», «Commento»;
  * - votato → dopo 600 ms la scheda **si chiude in una riga** (voto nel pallino oro, «Cambia») e la
- *   prossima aperta scorre in vista; non provata → riga tratteggiata con «Annulla»;
+ *   prossima aperta scorre in vista; non provato → riga tratteggiata con «Annulla»;
  * - barra fissa in fondo (piena, senza sfumatura): «3 di 8 piatti votati», tacche, «Invia»;
  *   «Invia» apre sempre il **riepilogo** (foglio compatto: ogni voto col commento su una riga,
  *   i non provati, i piatti senza voto toccabili) e si conferma da lì;
@@ -189,7 +189,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         <span className="mx-auto mb-3 flex size-14 items-center justify-center rounded-full bg-verde-50 text-verde">
           <Check className="size-7" strokeWidth={2.5} aria-hidden />
         </span>
-        <h2 className="text-[1.5rem] font-bold">Grazie, {done.nickname}!</h2>
+        <h2 className="text-(length:--fs-page) font-bold">Grazie, {done.nickname}!</h2>
         <p className="mt-1 text-pretty text-grigio">
           {done.votes.length === 1 ? "Il tuo voto è arrivato" : `I tuoi ${done.votes.length} voti sono arrivati`} in cucina. Servono a decidere cosa rifare alla prossima cena.
         </p>
@@ -197,12 +197,12 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
           {done.votes.map((v) => (
             <li key={v.name} className="flex items-center gap-3 border-b border-blu-150 py-2 text-[0.9375rem]">
               <span className="min-w-0 flex-1">{v.name}</span>
-              <span className="tabular flex size-8 items-center justify-center rounded-full bg-oro-50 text-[0.875rem] font-extrabold text-giallo-ink">{v.rating}</span>
+              <span className="tabular flex size-8 items-center justify-center rounded-full bg-oro-50 text-(length:--fs-ctl) font-extrabold text-giallo-ink">{v.rating}</span>
             </li>
           ))}
           {done.skipped.map((n) => (
             <li key={n} className="border-b border-blu-150 py-2 text-[0.8125rem] text-grigio">
-              {n} · non provata
+              {n} · non provato
             </li>
           ))}
         </ul>
@@ -242,7 +242,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
           <h3 className={clsx("min-w-0 flex-1 text-[0.9375rem] leading-snug font-bold", entry.skipped && "font-semibold text-grigio")}>
             {recipe.name}
             <span className="mt-0.5 block truncate text-[0.8125rem] font-normal text-grigio">
-              {entry.skipped ? "Non l'hai provata" : entry.comment.trim() ? `«${entry.comment.trim()}»` : "Il tuo voto"}
+              {entry.skipped ? "Non l'hai provato" : entry.comment.trim() ? `«${entry.comment.trim()}»` : "Il tuo voto"}
             </span>
           </h3>
           {!entry.skipped && (
@@ -271,7 +271,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         <div>
           <RatingInput variant="bar" value={entry.rating || null} onChange={(r) => setRating(recipe.id, r)} label={`Voto per ${recipe.name}, da 1 a 10`} />
           <p aria-hidden className="mt-1 flex justify-between text-[0.75rem] text-grigio">
-            <span>1 · non fa per me</span>
+            <span>1 · non riuscito</span>
             <span>perfetto · 10</span>
           </p>
         </div>
@@ -288,7 +288,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         )}
         <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
           <Chip icon={<Ban />} onClick={() => skip(recipe.id)}>
-            Non l&apos;ho provata
+            Non l&apos;ho provato
           </Chip>
           {!entry.showComment && (
             <Button variant="ghost" size="sm" icon={<MessageSquarePlus />} onClick={() => update(recipe.id, { showComment: true })}>
@@ -317,10 +317,13 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
 
       {groups.map((g, gi) => (
         <section key={gi} aria-labelledby={g.name ? `portata-${gi}` : undefined} className="mb-5">
-          {g.name && (
-            <h2 id={`portata-${gi}`} className="mb-2 px-0.5 text-[0.75rem] font-bold tracking-[0.12em] text-grigio uppercase">
+          {g.name ? (
+            <h2 id={`portata-${gi}`} className="mb-2 px-0.5 text-(length:--fs-meta) font-bold tracking-[0.12em] text-grigio uppercase">
               {g.name}
             </h2>
+          ) : (
+            // elenco unico senza portate: il titolo c'è per chi usa un lettore di schermo (h1 → h2 → h3)
+            <h2 className="sr-only">Piatti</h2>
           )}
           <ul className="flex flex-col gap-2">{g.recipes.map(dish)}</ul>
         </section>
@@ -332,7 +335,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
       >
         {error && (
-          <div role="alert" className="mb-2.5 flex items-start gap-2.5 rounded-ctl border border-rosa-200 bg-rosa-50 px-3 py-2.5 text-[0.875rem]">
+          <div role="alert" className="mb-2.5 flex items-start gap-2.5 rounded-ctl border border-rosa-200 bg-rosa-50 px-3 py-2.5 text-(length:--fs-ctl)">
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-rosa" aria-hidden />
             <span>{error.text}</span>
           </div>
@@ -352,8 +355,15 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
               })}
             </div>
           </div>
-          <Button type="submit" size="lg" disabled={sending} aria-busy={sending || undefined}>
-            {sending ? "Invio…" : error?.network ? "Riprova" : rated.length ? `Invia ${rated.length} vot${rated.length === 1 ? "o" : "i"}` : "Invia"}
+          {/* a 0 voti niente arancio: non si invita a toccare per poi rispondere con un errore */}
+          <Button
+            type="submit"
+            size="lg"
+            variant={rated.length || error?.network ? "primary" : "secondary"}
+            disabled={sending || (!rated.length && !error?.network)}
+            aria-busy={sending || undefined}
+          >
+            {sending ? "Invio…" : error?.network ? "Riprova" : rated.length ? `Invia ${rated.length} vot${rated.length === 1 ? "o" : "i"}` : "Vota un piatto"}
           </Button>
         </div>
       </div>
@@ -376,7 +386,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
           </div>
         }
       >
-        <p className="text-[0.875rem] text-grigio">
+        <p className="text-(length:--fs-ctl) text-grigio">
           Firmati come <b className="text-blu-950">{draft.nickname.trim() || "Ospite"}</b>
         </p>
         <ul className="mt-2 border-t border-blu-150">

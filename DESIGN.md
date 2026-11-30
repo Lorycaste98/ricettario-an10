@@ -65,6 +65,11 @@ typography:
     fontSize: "clamp(0.75rem, calc(0.75rem + 1 * var(--f)), 0.8125rem)"
     fontWeight: 400
     lineHeight: 1.35
+  controlli:
+    fontFamily: "-apple-system, SF Pro Text, system-ui, Segoe UI, Roboto, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 600
+    lineHeight: 1.3
   etichetta-colonna:
     fontFamily: "-apple-system, SF Pro Text, system-ui, Segoe UI, Roboto, sans-serif"
     fontSize: "0.75rem"

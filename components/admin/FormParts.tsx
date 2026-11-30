@@ -17,7 +17,7 @@ import { STEP_KIND_LABEL } from "@/lib/types";
 
 /** Campo di riga (11.3, 11.4): più basso dei campi normali, testo dal knob `--field-font-size` del form */
 export const rowFieldCls =
-  "h-[1.875rem] min-w-0 rounded-[0.5rem] border border-blu-200 bg-white px-[0.5em] text-blu-950 placeholder:text-grigio-chiaro " +
+  "h-[1.875rem] min-w-0 rounded-[0.5rem] border border-blu-200 bg-white px-[0.5em] text-blu-950 placeholder:text-grigio " +
   "transition-[border-color,box-shadow] focus:border-blu-600 focus:outline-none focus:ring-[3px] focus:ring-blu-600/18";
 
 /**

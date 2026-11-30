@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { BarChart3, ChefHat, LayoutDashboard, LayoutGrid, LogOut, Plus, Upload } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, ChefHat, LayoutGrid, LogOut, Plus, Upload } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { buttonClasses } from "@/components/ds/button-classes";
 import { useLogout } from "@/components/shell/AppNav";
@@ -16,9 +17,9 @@ import type { AdminOverview } from "@/lib/admin-overview";
  * - `mode="hub"` (hub `/admin`): solo le sezioni che nell'hub non ci sono — Contenuti (Categorie
  *   e tag, Statistiche, Importa) · Persone e sito (Utenti solo superadmin, Aspetto) · Tu (chi sei,
  *   Profilo, Impostazioni, Esci);
- * - `mode="pages"` (sotto-pagine, in alto a destra accanto a «‹ Gestione»): in più «Torna a
- *   Gestione», Crea e l'Archivio con Recensioni, così da ogni pagina si va ovunque; la pagina in
- *   cui sei è segnata «qui». Sostituisce la vecchia colonna di navigazione a sinistra.
+ * - `mode="pages"` (sotto-pagine, tasto «Sezioni» accanto a «‹ Gestione», che già torna all'hub):
+ *   in più l'Archivio con Recensioni in cima e, in fondo, i due bottoni Crea; la pagina in cui sei
+ *   è segnata «qui». Sostituisce la vecchia colonna di navigazione a sinistra.
  */
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -72,7 +73,7 @@ export function AdminMore({
           <LayoutGrid aria-hidden />
           <span className="flex flex-col items-start leading-tight">
             Altro
-            <span className="hidden text-[0.6875rem] font-medium text-grigio @min-[620px]:block">categorie, utenti, profilo</span>
+            <span className="hidden text-(length:--fs-meta) font-medium text-grigio @min-[620px]:block">categorie, utenti, profilo</span>
           </span>
         </button>
       )}
@@ -80,19 +81,12 @@ export function AdminMore({
       <Modal
         open={open}
         onClose={close}
-        title={pages ? "Gestione" : "Altro"}
+        title={pages ? "Sezioni" : "Altro"}
         variant="drawer"
         bodyClassName="bg-adm-50 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]!"
       >
         {pages && (
           <>
-            <div className={`${hubListCls} mb-4`}>
-              <HubRow href="/admin" onClick={close} icon={LayoutDashboard} area="neutro" title="Torna a Gestione" hint="prossimo servizio, da fare, novità" />
-            </div>
-            <Group title="Crea">
-              <HubRow href="/admin/ricette/nuova" onClick={close} icon={Plus} area="ricette" title="Nuova ricetta" />
-              <HubRow href="/admin/menu/nuovo" onClick={close} icon={Plus} area="menu" title="Nuovo menù" />
-            </Group>
             <Group title="Archivio">
               {(["ricette", "menu", "ingredienti"] as const).map((k) => {
                 const s = sec(k);
@@ -104,7 +98,7 @@ export function AdminMore({
         )}
         <Group title="Contenuti">
           {row(voc.href, { icon: voc.icon, area: voc.area, title: voc.label, hint: `${overview.categories} categorie · ${overview.tags} tag` })}
-          {row(stats.href, { icon: BarChart3, area: "neutro", title: stats.label, hint: "cotture, ingredienti, categorie, tag" })}
+          {row(stats.href, { icon: BarChart3, area: "neutro", title: stats.label, hint: "cotture, voti degli ospiti, classifiche" })}
           {row("/admin/import", { icon: Upload, area: "neutro", title: "Importa ricette", hint: "da un file JSON" })}
         </Group>
         <Group title="Persone e sito">
@@ -133,6 +127,17 @@ export function AdminMore({
             Esci
           </button>
         </Group>
+        {/* Crea: due bottoni in fondo, non righe di navigazione */}
+        {pages && (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Link href="/admin/ricette/nuova" onClick={close} className={buttonClasses("primary", "md", "min-w-0")}>
+              <Plus aria-hidden /> Nuova ricetta
+            </Link>
+            <Link href="/admin/menu/nuovo" onClick={close} className={buttonClasses("secondary", "md", "min-w-0")}>
+              <Plus aria-hidden /> Nuovo menù
+            </Link>
+          </div>
+        )}
       </Modal>
     </>
   );

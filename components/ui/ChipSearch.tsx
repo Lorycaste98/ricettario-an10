@@ -105,7 +105,7 @@ export function ChipSearch({
             }}
             placeholder={placeholder}
             autoComplete="off"
-            className="h-(--h-sm) w-[12rem] rounded-full border border-blu-600 bg-white px-[0.85em] text-blu-950 ring-[3px] ring-blu-600/18 placeholder:text-grigio-chiaro focus:outline-none"
+            className="h-(--h-sm) w-[12rem] rounded-full border border-blu-600 bg-white px-[0.85em] text-blu-950 ring-[3px] ring-blu-600/18 placeholder:text-grigio focus:outline-none"
           />
         ) : (
           <button

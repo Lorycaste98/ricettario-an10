@@ -17,7 +17,7 @@ import {
  * `text-*` sui campi. Per i form admin fitti vedi `data-compact-fields` in CLAUDE.md.
  */
 const box =
-  "w-full min-w-0 rounded-[0.625rem] border border-blu-200 bg-white text-base text-blu-950 placeholder:text-grigio-chiaro " +
+  "w-full min-w-0 rounded-[0.625rem] border border-blu-200 bg-white text-base text-blu-950 placeholder:text-grigio " +
   "transition-[border-color,box-shadow] focus:outline-none focus:border-blu-600 focus:ring-[3px] focus:ring-blu-600/18 " +
   "disabled:bg-blu-100 disabled:text-grigio aria-invalid:border-rosa aria-invalid:ring-[3px] aria-invalid:ring-rosa/12";
 
