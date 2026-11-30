@@ -1,25 +1,27 @@
 import { Skeleton } from "@/components/ds/Progress";
 import { PageLoader } from "@/components/brand/An10Loader";
 
-/** Caricamento delle Statistiche: testata, periodo, numeri e classifiche (stessa disposizione) */
+/** Caricamento delle Statistiche: testata, periodo e numeri, caselle (stessa disposizione di StatsBoard) */
 export default function Loading() {
   return (
     <>
       <PageLoader />
-      <div className="@container flex flex-col gap-4" aria-busy>
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-3.5 w-56" />
+      <div className="flex flex-col gap-3" aria-busy>
+        <div className="flex items-end justify-between gap-2">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-7 w-40" />
+            <Skeleton className="h-3.5 w-28" />
+          </div>
+          <Skeleton className="h-(--h-sm) w-32 rounded-ctl" />
         </div>
-        <Skeleton className="h-(--h-field) w-full rounded-ctl @min-[620px]:max-w-md" />
-        <div className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-3">
-          <Skeleton className="h-24 rounded-card" />
-          <Skeleton className="h-24 rounded-card" />
-          <Skeleton className="col-span-2 h-24 rounded-card @min-[760px]:col-span-1" />
+        <div className="flex flex-col gap-2 @min-[1000px]:flex-row">
+          <Skeleton className="h-(--h-field) w-full rounded-ctl @min-[1000px]:w-[26rem]" />
+          <Skeleton className="h-12 flex-1 rounded-card" />
         </div>
-        <div className="grid gap-4 @min-[760px]:grid-cols-2">
-          <Skeleton className="h-72 rounded-card" />
-          <Skeleton className="h-72 rounded-card" />
+        <div className="grid gap-3 @min-[620px]:grid-cols-2 @min-[1000px]:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className={`h-60 rounded-card ${i ? "hidden @min-[620px]:block" : ""}`} />
+          ))}
         </div>
       </div>
     </>

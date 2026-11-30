@@ -6,7 +6,8 @@
  *   (le cotture prima della tabella CookLog vivono solo lì);
  * - voti degli ospiti: recensioni arrivate nel periodo; «più apprezzati» = media più alta con almeno 2 voti;
  * - grafici (`StatsCharts`): cotture e voti **per mese** (mesi vuoti compresi, al massimo gli ultimi 24),
- *   quanti voti per ogni numero da 1 a 10, voto medio di ogni menù con la sua data.
+ *   quanti voti per ogni numero da 1 a 10, voto medio di ogni menù con la sua data, cotture per
+ *   giorno della settimana; ricette **mai cucinate** (sempre tutte, il periodo non c'entra).
  */
 import "server-only";
 import { db } from "@/lib/db";
@@ -50,6 +51,10 @@ export interface StatsData {
   /** indice 0 = voto 1 … indice 9 = voto 10 */
   ratingDist: number[];
   menuScores: MenuScore[];
+  /** cotture per giorno della settimana, indice 0 = lunedì */
+  weekdays: number[];
+  /** ricette pronte mai cucinate, le più vecchie prima (`total` = quante sono) */
+  neverCooked: { items: StatItem[]; total: number };
 }
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -93,7 +98,7 @@ export async function getStats(range: { gte?: Date; lte?: Date } | null): Promis
     .findMany({ where: { excludedFromStats: true }, select: { name: true } })
     .then((rows) => rows.map((r) => r.name));
 
-  const [categories, catCounts, tags, tagCounts, ingredients, recipes, reviewAgg, ratedRaw, cooked, logDates, reviewRows] = await Promise.all([
+  const [categories, catCounts, tags, tagCounts, ingredients, recipes, reviewAgg, ratedRaw, cooked, logDates, reviewRows, never, neverTotal] = await Promise.all([
     db.category.findMany({ select: { id: true, name: true, color: true } }),
     db.recipeCategory.groupBy({ by: ["categoryId"], where: { recipe: recipeWhere }, _count: { categoryId: true } }),
     db.tag.findMany({ select: { id: true, name: true } }),
@@ -128,7 +133,20 @@ export async function getStats(range: { gte?: Date; lte?: Date } | null): Promis
       where: range ? { createdAt: range } : undefined,
       select: { createdAt: true, rating: true, menu: { select: { id: true, name: true, date: true } } },
     }),
+    db.recipe.findMany({
+      where: { quick: false, published: true, cookCount: 0 },
+      orderBy: { createdAt: "asc" },
+      take: TAKE,
+      select: { id: true, name: true, createdAt: true },
+    }),
+    db.recipe.count({ where: { quick: false, published: true, cookCount: 0 } }),
   ]);
+
+  const weekdays = Array.from({ length: 7 }, () => 0);
+  // giorno nel fuso del cuoco (il server è in UTC: una cottura alle 00:30 è del giorno dopo)
+  const wd = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Europe/Rome" });
+  const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  for (const l of logDates) weekdays[WD.indexOf(wd.format(l.cookedAt))]++;
 
   // ── andamento per mese ──
   const firstSeen = [...logDates.map((l) => l.cookedAt), ...reviewRows.map((r) => r.createdAt)].reduce<Date | null>(
@@ -210,5 +228,15 @@ export async function getStats(range: { gte?: Date; lte?: Date } | null): Promis
     months,
     ratingDist,
     menuScores,
+    weekdays,
+    neverCooked: {
+      total: neverTotal,
+      items: never.map((r) => ({
+        name: r.name,
+        value: 0,
+        href: `/ricette/${r.id}`,
+        note: `dal ${r.createdAt.toLocaleDateString("it-IT", { month: "short", year: "numeric", timeZone: "UTC" })}`,
+      })),
+    },
   };
 }

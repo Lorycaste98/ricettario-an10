@@ -16,7 +16,7 @@ import { clearLocalStore, useLocalStore } from "@/lib/local-store";
  * (mockup `docs/design/schermate/8-vota-v2.html`, pensato per il telefono):
  * - nome facoltativo; piatti **per portata** (`groups`, dal foglio «Per gli ospiti»);
  * - scheda per piatto: miniatura (o piatto vuoto), nome, voto 4.12 a barra (due righe su schede
- *   strette), «1 · pessimo / perfetto · 10» sotto, «Non l'ho provata», «Commento»;
+ *   strette), «1 · non fa per me / perfetto · 10» sotto, «Non l'ho provata», «Commento»;
  * - votato → dopo 600 ms la scheda **si chiude in una riga** (voto nel pallino oro, «Cambia») e la
  *   prossima aperta scorre in vista; non provata → riga tratteggiata con «Annulla»;
  * - barra fissa in fondo (piena, senza sfumatura): «3 di 8 piatti votati», tacche, «Invia»;
@@ -271,7 +271,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
         <div>
           <RatingInput variant="bar" value={entry.rating || null} onChange={(r) => setRating(recipe.id, r)} label={`Voto per ${recipe.name}, da 1 a 10`} />
           <p aria-hidden className="mt-1 flex justify-between text-[0.75rem] text-grigio">
-            <span>1 · pessimo</span>
+            <span>1 · non fa per me</span>
             <span>perfetto · 10</span>
           </p>
         </div>

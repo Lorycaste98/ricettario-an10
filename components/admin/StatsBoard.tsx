@@ -1,31 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import { BookOpen, CalendarDays, ChefHat, Star, Tags, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { BookOpen, CalendarDays, CalendarRange, ChevronRight, Hourglass, SlidersHorizontal, Star, Tags, TrendingUp } from "lucide-react";
 import { clsx } from "clsx";
 import { Field, TextInput } from "@/components/ds/Field";
-import { Segmented } from "@/components/ds/Controls";
+import { Segmented, Switch } from "@/components/ds/Controls";
 import { Button, IconButton } from "@/components/ds/Button";
+import { PageHeader } from "@/components/ds/PageHeader";
 import { Modal } from "@/components/ui/Modal";
+import { ReorderList, ReorderRow } from "@/components/ui/ReorderList";
 import { FormError } from "@/components/admin/FormParts";
 import { GroceryBagIcon, PotIcon } from "@/components/icons";
+import { useLocalStore } from "@/lib/local-store";
 import type { StatItem, StatsData } from "@/lib/admin-stats";
-import { StatsCharts } from "@/components/admin/StatsCharts";
+import { MenuScores, MonthBars, RatingDistribution, WeekdayBars } from "@/components/admin/StatsCharts";
 
 /**
- * 13.3 · Statistiche (`/admin/statistiche`), rifatte il 30/11/2026: non più un grafico alla volta
- * dietro una tendina ma **classifiche affiancate** che si leggono sul telefono senza nomi tagliati.
- * - in cima il periodo (Mese · 3 mesi · Anno · Tutto + intervallo a mano) e i numeri del periodo;
- * - grafici nel tempo e dei voti (`StatsCharts`, Observable Plot);
- * - classifiche (1 colonna, 2 da 760px di contenitore): Più cucinate, Più apprezzate dagli ospiti,
- *   Ingredienti più usati (× = togli dalle statistiche), Categorie, Tag;
- * - ogni riga: nome (link alla ricetta dove c'è) · valore, sotto una barra sottile in proporzione;
- *   un solo colore per scheda (quello del suo significato), niente legenda: il valore è scritto.
- * Prime 6 righe, «Mostra tutte» per le altre. Dati da `lib/admin-stats.ts` (pagina e API).
+ * 13.3 · Statistiche (`/admin/statistiche`), versione del 30/11/2026 dopo la critica di Impeccable:
+ * - **iPad e PC: una schermata sola**, senza scroll. Le caselle scelte stanno in una griglia
+ *   (2 colonne, 3 da 1000px di contenitore) con tante righe quante ne entrano nell'altezza dello
+ *   schermo (casella almeno `MIN_TILE` alta); quelle in più vanno su una **seconda pagina da
+ *   sfogliare** di lato, con i pallini;
+ * - **telefono: una casella alla volta**, a tutto schermo, da sfogliare col dito; sopra la fila dei
+ *   nomi sempre in vista (mai una tendina) e l'ultima vista resta ricordata;
+ * - **«Personalizza»** in testata: quali caselle e in che ordine, **per dispositivo** (localStorage
+ *   `ricettario:stats-tiles`, come le card per riga: dipende dallo schermo, non dall'account);
+ * - periodo e tre numeri in due righe sottili in cima. Le classifiche mostrano le righe che stanno
+ *   nella casella, «Tutte» le apre in una finestra. Niente più × che escludeva un ingrediente:
+ *   si fa in Gestione → Ingredienti (è una scelta del catalogo).
+ * Dati da `lib/admin-stats.ts` (pagina e API), grafici in `StatsCharts.tsx` (Observable Plot).
  */
 
 type PresetKey = "all" | "month" | "3months" | "year" | "custom";
+type Period = { preset: PresetKey; from: string; to: string };
 const PRESETS: { key: Exclude<PresetKey, "custom">; label: string }[] = [
   { key: "month", label: "Mese" },
   { key: "3months", label: "3 mesi" },
@@ -34,7 +42,6 @@ const PRESETS: { key: Exclude<PresetKey, "custom">; label: string }[] = [
 ];
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
 function presetRange(p: Exclude<PresetKey, "custom">) {
   const now = new Date();
   if (p === "all") return { from: "", to: "" };
@@ -43,241 +50,492 @@ function presetRange(p: Exclude<PresetKey, "custom">) {
   d.setMonth(d.getMonth() - (p === "month" ? 1 : 3));
   return { from: ymd(d), to: ymd(now) };
 }
-
 const short = (s: string) => {
   const [y, m, d] = s.split("-");
   return `${Number(d)}/${Number(m)}/${y.slice(2)}`;
 };
-
-function periodText(p: { preset: PresetKey; from: string; to: string }) {
+function periodText(p: Period) {
   if (p.preset === "custom") {
     if (p.from && p.to) return `dal ${short(p.from)} al ${short(p.to)}`;
     return p.from ? `dal ${short(p.from)}` : `fino al ${short(p.to)}`;
   }
   return { all: "da sempre", month: "nell'ultimo mese", "3months": "negli ultimi 3 mesi", year: "da inizio anno" }[p.preset];
 }
-
 const fmt = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 1 });
 
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+// ── caselle ────────────────────────────────────────────────────────────────
+
+type TileId =
+  | "cooks-month"
+  | "top-rated"
+  | "rating-dist"
+  | "top-cooked"
+  | "menu-scores"
+  | "never-cooked"
+  | "weekday"
+  | "reviews-month"
+  | "top-ingredients"
+  | "categories"
+  | "tags";
+
+interface TileDef {
+  id: TileId;
+  title: string;
+  /** nome corto per la fila del telefono */
+  short: string;
+  icon: ComponentType<{ className?: string }>;
+  hint: (all: boolean, d: StatsData) => string;
+}
+
+const TILES: TileDef[] = [
+  { id: "cooks-month", title: "Cotture per mese", short: "Cotture", icon: PotIcon, hint: (all) => (all ? "registrate con «Ho cucinato»" : "nel periodo") },
+  { id: "top-rated", title: "Più apprezzate dagli ospiti", short: "Più apprezzate", icon: Star, hint: () => "media dei voti, almeno 2 voti" },
+  { id: "rating-dist", title: "Come votano gli ospiti", short: "Voti 1–10", icon: Star, hint: () => "quante volte è stato dato ogni voto" },
+  { id: "top-cooked", title: "Più cucinate", short: "Più cucinate", icon: PotIcon, hint: (all) => (all ? "volte in tutto" : "volte nel periodo") },
+  { id: "menu-scores", title: "Voto medio per menù", short: "Menù", icon: CalendarRange, hint: () => "un punto per cena, più grande con più voti" },
+  { id: "never-cooked", title: "Mai cucinate", short: "Mai cucinate", icon: Hourglass, hint: (_, d) => `${d.neverCooked.total} ricette pronte, le più vecchie prima` },
+  { id: "weekday", title: "Quando si cucina", short: "Giorni", icon: CalendarDays, hint: () => "cotture per giorno della settimana" },
+  { id: "reviews-month", title: "Voti degli ospiti per mese", short: "Voti per mese", icon: TrendingUp, hint: () => "la media è nel fumetto" },
+  { id: "top-ingredients", title: "Ingredienti più usati", short: "Ingredienti", icon: GroceryBagIcon, hint: () => "in quante ricette" },
+  { id: "categories", title: "Categorie", short: "Categorie", icon: BookOpen, hint: () => "ricette per categoria" },
+  { id: "tags", title: "Tag", short: "Tag", icon: Tags, hint: () => "ricette per tag" },
+];
+const TILE = new Map(TILES.map((t) => [t.id, t]));
+
+interface TilePrefs {
+  order: TileId[];
+  off: TileId[];
+}
+const DEFAULT_PREFS: TilePrefs = { order: TILES.map((t) => t.id), off: [] };
+const parsePrefs = (raw: string): TilePrefs => {
+  const v: unknown = JSON.parse(raw);
+  if (typeof v !== "object" || v === null) return DEFAULT_PREFS;
+  const p = v as Partial<TilePrefs>;
+  const known = (a: unknown): TileId[] => (Array.isArray(a) ? a.filter((x): x is TileId => TILE.has(x as TileId)) : []);
+  const order = known(p.order);
+  // caselle nuove (aggiunte dopo che la scelta è stata salvata) in fondo, accese
+  for (const t of TILES) if (!order.includes(t.id)) order.push(t.id);
+  return { order, off: known(p.off) };
+};
+const parseId = (raw: string): string | null => {
+  const v: unknown = JSON.parse(raw);
+  return typeof v === "string" ? v : null;
+};
+
+const MIN_TILE = 240; // px: sotto, i grafici non si leggono più
+const GAP = 12;
+const ROW_H = 40; // riga di classifica
+const HEAD_H = 62; // testata della casella
+
+function Ranking({ items, bar, max, unit, limit, plain }: { items: StatItem[]; bar: string; max?: number; unit?: (v: number) => string; limit?: number; plain?: boolean }) {
+  const top = max ?? Math.max(1, ...items.map((i) => i.value));
+  const shown = limit ? items.slice(0, limit) : items;
   return (
-    <div className="min-w-0 rounded-card border border-blu-150 bg-white px-3.5 py-3">
-      <p className="text-(length:--fs-meta) text-grigio">{label}</p>
-      <p className="tabular text-[1.75rem] leading-tight font-extrabold">{value}</p>
-      {sub && <p className="truncate text-[0.8125rem] text-grigio">{sub}</p>}
-    </div>
+    <ol className="flex flex-col">
+      {shown.map((it, i) => (
+        <li key={it.name + i} className="flex h-10 items-center gap-2">
+          <span className="tabular w-5 shrink-0 text-right text-[0.8125rem] text-grigio">{i + 1}</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              {it.color && <span aria-hidden className="size-2.5 shrink-0 self-center rounded-full" style={{ background: it.color }} />}
+              {it.href ? (
+                <Link href={it.href} className="min-w-0 flex-1 truncate font-semibold hover:underline">
+                  {it.name}
+                </Link>
+              ) : (
+                <span className="min-w-0 flex-1 truncate font-semibold">{it.name}</span>
+              )}
+              {it.note && <span className="shrink-0 text-[0.75rem] text-grigio">{it.note}</span>}
+              {!plain && <b className="tabular shrink-0">{unit ? unit(it.value) : fmt(it.value)}</b>}
+            </div>
+            {!plain && (
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-blu-100" aria-hidden>
+                <div className={clsx("h-full rounded-full", bar)} style={{ width: `${Math.max(2, (it.value / top) * 100)}%` }} />
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-const SHOW = 6;
+type RankSpec = { items: StatItem[]; bar: string; max?: number; unit?: (v: number) => string; plain?: boolean; empty: string; footer?: ReactNode };
 
-function Ranking({
-  title,
-  icon,
-  hint,
-  items,
-  bar,
-  max,
-  empty,
-  unit,
-  onExclude,
-  busy,
-}: {
-  title: string;
-  icon: ReactNode;
-  hint: string;
-  items: StatItem[];
-  /** classe del colore della barra */
-  bar: string;
-  /** fondo scala fisso (voti: 10), altrimenti il primo della classifica */
-  max?: number;
-  empty: string;
-  unit?: (v: number) => string;
-  onExclude?: (name: string) => void;
-  busy?: string | null;
-}) {
-  const [all, setAll] = useState(false);
-  const top = max ?? Math.max(1, ...items.map((i) => i.value));
-  const shown = all ? items : items.slice(0, SHOW);
-  return (
-    <section className="flex min-w-0 flex-col rounded-card border border-blu-150 bg-white">
-      <header className="flex items-start gap-2.5 px-4 pt-3.5 pb-2">
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[0.6rem] bg-adm-100 text-adm-900 [&_svg]:size-4">{icon}</span>
-        <div className="min-w-0">
-          <h2 className="leading-tight font-bold">{title}</h2>
-          <p className="text-(length:--fs-meta) text-grigio">{hint}</p>
-        </div>
-      </header>
-      {items.length === 0 ? (
-        <p className="px-4 pb-4 text-grigio">{empty}</p>
+function rankSpec(id: TileId, d: StatsData, all: boolean): RankSpec | null {
+  switch (id) {
+    case "top-cooked":
+      return { items: d.topCooked, bar: "bg-area-ricette", unit: (v) => `${v}×`, empty: all ? "Nessuna cottura registrata." : "Nessuna cottura in questo periodo." };
+    case "top-rated":
+      return { items: d.topRated, bar: "bg-oro-500", max: 10, empty: "Servono almeno 2 voti su una ricetta." };
+    case "never-cooked":
+      return { items: d.neverCooked.items, bar: "", plain: true, empty: "Le hai cucinate tutte almeno una volta." };
+    case "top-ingredients":
+      return {
+        items: d.topIngredients,
+        bar: "bg-area-ingredienti",
+        empty: "Nessun ingrediente.",
+        footer: (
+          <Link href="/admin/ingredienti" className="font-semibold text-blu-700 hover:underline">
+            Per togliere un ingrediente dai conteggi: Gestione → Ingredienti ›
+          </Link>
+        ),
+      };
+    case "categories":
+      return { items: d.topCategories, bar: "bg-area-vocabolario", empty: "Nessuna categoria usata." };
+    case "tags":
+      return { items: d.topTags, bar: "bg-area-vocabolario", empty: "Nessun tag usato." };
+    default:
+      return null;
+  }
+}
+
+function chartFor(id: TileId, d: StatsData): ReactNode | string {
+  switch (id) {
+    case "cooks-month":
+      return d.months.some((m) => m.cooks) ? (
+        <MonthBars months={d.months} field="cooks" color="area-ricette" unit={(p) => `${p.cooks} ${p.cooks === 1 ? "cottura" : "cotture"}`} />
       ) : (
-        <ol className="flex flex-col px-4 pb-2">
-          {shown.map((it, i) => (
-            <li key={it.name} className="flex items-center gap-2 py-1.5">
-              <span className="tabular w-5 shrink-0 text-right text-[0.8125rem] text-grigio">{i + 1}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  {it.color && <span aria-hidden className="size-2.5 shrink-0 self-center rounded-full" style={{ background: it.color }} />}
-                  {it.href ? (
-                    <Link href={it.href} className="min-w-0 flex-1 truncate font-semibold hover:underline">
-                      {it.name}
-                    </Link>
-                  ) : (
-                    <span className="min-w-0 flex-1 truncate font-semibold">{it.name}</span>
-                  )}
-                  {it.note && <span className="shrink-0 text-[0.75rem] text-grigio">{it.note}</span>}
-                  <b className="tabular shrink-0">{unit ? unit(it.value) : fmt(it.value)}</b>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-blu-100" aria-hidden>
-                  <div className={clsx("h-full rounded-full", bar)} style={{ width: `${Math.max(2, (it.value / top) * 100)}%` }} />
-                </div>
-              </div>
-              {onExclude && (
-                <IconButton size="row" label={`Togli «${it.name}» dalle statistiche`} onClick={() => onExclude(it.name)} disabled={!!busy}>
-                  <X />
-                </IconButton>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-      {items.length > SHOW && (
-        <button
-          type="button"
-          onClick={() => setAll((a) => !a)}
-          className="mt-auto min-h-11 border-t border-blu-150 px-4 text-left text-[0.875rem] font-semibold text-blu-700 hover:bg-blu-50"
-        >
-          {all ? "Mostra meno" : `Mostra tutte (${items.length})`}
-        </button>
-      )}
+        "Nessuna cottura registrata in questo periodo."
+      );
+    case "reviews-month":
+      return d.months.some((m) => m.reviews) ? (
+        <MonthBars
+          months={d.months}
+          field="reviews"
+          color="oro-500"
+          unit={(p) => (p.reviews ? `${p.reviews} voti · media ${String(p.avg).replace(".", ",")}` : "nessun voto")}
+        />
+      ) : (
+        "Nessun voto in questo periodo."
+      );
+    case "rating-dist":
+      return d.ratingDist.some((n) => n > 0) ? <RatingDistribution dist={d.ratingDist} /> : "Nessun voto in questo periodo.";
+    case "menu-scores":
+      return d.menuScores.length ? <MenuScores scores={d.menuScores} /> : "Nessun menù votato in questo periodo.";
+    case "weekday":
+      return d.weekdays.some((n) => n > 0) ? <WeekdayBars weekdays={d.weekdays} /> : "Nessuna cottura in questo periodo.";
+    default:
+      return null;
+  }
+}
+
+/** Una casella: testata, poi grafico o classifica che riempie lo spazio. `height` = alta fissa */
+function Tile({ def, data, all, height, onOpen }: { def: TileDef; data: StatsData; all: boolean; height: number; onOpen: (id: TileId) => void }) {
+  const Icon = def.icon;
+  const rank = rankSpec(def.id, data, all);
+  const limit = rank ? Math.max(1, Math.floor((height - HEAD_H - 12) / ROW_H)) : 0;
+  const more = rank && rank.items.length > limit;
+  const chart = rank ? null : chartFor(def.id, data);
+  return (
+    <section className="flex min-w-0 flex-col overflow-hidden rounded-card border border-blu-150 bg-white" style={{ height }}>
+      <header className="flex shrink-0 items-start gap-2.5 px-4 pt-3 pb-1.5" style={{ minHeight: HEAD_H }}>
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[0.6rem] bg-adm-100 text-adm-900">
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate leading-tight font-bold">{def.title}</h2>
+          <p className="truncate text-(length:--fs-meta) text-grigio">{def.hint(all, data)}</p>
+        </div>
+        {more && (
+          <button
+            type="button"
+            onClick={() => onOpen(def.id)}
+            className="hit-44 -mr-1 inline-flex shrink-0 items-center gap-0.5 rounded-[0.5rem] px-1.5 py-1 text-[0.875rem] font-semibold text-blu-700 hover:bg-blu-50"
+          >
+            Tutte <ChevronRight className="size-4" aria-hidden />
+          </button>
+        )}
+      </header>
+      <div className="min-h-0 flex-1 px-3 pb-2">
+        {rank ? (
+          rank.items.length ? (
+            <div className="px-1">
+              <Ranking {...rank} limit={limit} />
+            </div>
+          ) : (
+            <p className="px-1 pt-2 text-grigio">{rank.empty}</p>
+          )
+        ) : typeof chart === "string" ? (
+          <p className="px-1 pt-2 text-grigio">{chart}</p>
+        ) : (
+          chart
+        )}
+      </div>
     </section>
   );
 }
 
+// ── pagina ─────────────────────────────────────────────────────────────────
+
 export function StatsBoard({ initial }: { initial: StatsData }) {
   const [data, setData] = useState(initial);
-  const [period, setPeriod] = useState<{ preset: PresetKey; from: string; to: string }>({ preset: "all", from: "", to: "" });
+  const [period, setPeriod] = useState<Period>({ preset: "all", from: "", to: "" });
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [excluding, setExcluding] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Period | null>(null);
   const [picker, setPicker] = useState<{ from: string; to: string } | null>(null);
+  const [prefs, setPrefs] = useLocalStore<TilePrefs>("ricettario:stats-tiles", DEFAULT_PREFS, parsePrefs);
+  const [lastPhone, setLastPhone] = useLocalStore<string | null>("ricettario:stats-phone-tile", null, parseId);
+  const [editing, setEditing] = useState(false);
+  const [full, setFull] = useState<TileId | null>(null);
 
-  const load = async (from: string, to: string) => {
+  // misura: larghezza della pagina e spazio fino al fondo dello schermo
+  const rootRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ w: number; avail: number } | null>(null);
+  const measure = useCallback(() => {
+    const root = rootRef.current;
+    const grid = gridRef.current;
+    if (!root || !grid) return;
+    const top = grid.getBoundingClientRect().top + window.scrollY;
+    const tabs = window.innerWidth < 700 ? 80 : 0; // barra in basso sotto i 700px di schermo (fondo di main: 2rem sopra, già contato)
+    setBox({ w: root.clientWidth, avail: Math.max(MIN_TILE, window.innerHeight - top - tabs - 36) });
+  }, []);
+  useLayoutEffect(() => {
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (rootRef.current) ro.observe(rootRef.current);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [measure]);
+
+  const load = async (next: Period) => {
     setLoading(true);
-    setLoadError(false);
+    setLoadError(null);
     try {
       const q = new URLSearchParams();
-      if (from) q.set("from", from);
-      if (to) q.set("to", to);
+      if (next.from) q.set("from", next.from);
+      if (next.to) q.set("to", next.to);
       const res = await fetch(`/api/admin/stats?${q}`);
-      if (res.ok) setData(await res.json());
-      else setLoadError(true);
+      if (!res.ok) throw new Error();
+      setData(await res.json());
+      setPeriod(next); // le scritte del periodo cambiano solo quando arrivano i dati
     } catch {
-      setLoadError(true);
+      setLoadError(next);
     } finally {
       setLoading(false);
     }
   };
 
-  const choose = (preset: Exclude<PresetKey, "custom">) => {
-    const r = presetRange(preset);
-    setPeriod({ preset, ...r });
-    void load(r.from, r.to);
-  };
-
-  const exclude = async (name: string) => {
-    if (excluding) return;
-    setExcluding(name);
-    try {
-      await fetch("/api/admin/ingredients/exclude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
-      await load(period.from, period.to);
-    } finally {
-      setExcluding(null);
-    }
-  };
-
   const all = period.preset === "all";
   const t = data.totals;
+  const shown = prefs.order.filter((id) => !prefs.off.includes(id));
+  const phone = box ? box.w < 620 : false;
+  const cols = !box || phone ? 1 : box.w >= 1000 ? 3 : 2;
+  const dotsH = 28;
+  const rows = box && !phone ? Math.max(1, Math.floor((box.avail - dotsH + GAP) / (MIN_TILE + GAP))) : 1;
+  const perPage = phone ? 1 : rows * cols;
+  const pages: TileId[][] = [];
+  for (let i = 0; i < shown.length; i += perPage) pages.push(shown.slice(i, i + perPage));
+  const multi = pages.length > 1;
+  const tileH = box ? (phone ? box.avail : Math.floor((box.avail - (multi ? dotsH : 0) - GAP * (rows - 1)) / rows)) : 300;
+
+  // pagina corrente della traccia (pallini / fila del telefono)
+  const [page, setPage] = useState(0);
+  const onScroll = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    const i = Math.round(el.scrollLeft / el.clientWidth);
+    if (i !== page) {
+      setPage(i);
+      if (phone && pages[i]) setLastPhone(pages[i][0]);
+    }
+  };
+  // la fila dei nomi segue la casella mostrata
+  const chipsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const chip = chipsRef.current?.children[page] as HTMLElement | undefined;
+    chip?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [page]);
+  const goTo = (i: number, smooth = true) => trackRef.current?.scrollTo({ left: i * trackRef.current.clientWidth, behavior: smooth ? "smooth" : "auto" });
+
+  // sul telefono si riparte dall'ultima casella vista
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!phone || restored.current || !box) return;
+    restored.current = true;
+    const i = lastPhone ? shown.indexOf(lastPhone as TileId) : -1;
+    if (i > 0) requestAnimationFrame(() => goTo(i, false));
+  });
+
+  const fullDef = full ? TILE.get(full) : null;
+  const fullRank = full ? rankSpec(full, data, all) : null;
 
   return (
-    <div className="@container flex flex-col gap-(--gap)">
-      {/* filtri in una riga sopra tutto */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
+    <div ref={rootRef} className="flex flex-col gap-3">
+      <PageHeader
+        title="Statistiche"
+        meta={loading ? "Aggiorno…" : `Numeri ${periodText(period)}`}
+        actions={
+          <Button variant="secondary" size="sm" icon={<SlidersHorizontal />} onClick={() => setEditing(true)}>
+            Personalizza
+          </Button>
+        }
+      />
+
+      {/* periodo e numeri: due righe sottili, una sola da 1000px */}
+      <div className="flex flex-col gap-2 @min-[1000px]:flex-row @min-[1000px]:items-center">
+        <div className="flex items-center gap-2 @min-[1000px]:w-[26rem] @min-[1000px]:shrink-0">
           <Segmented
             label="Periodo"
             value={period.preset}
-            onChange={(k) => k !== "custom" && choose(k)}
+            onChange={(k) => k !== "custom" && void load({ preset: k, ...presetRange(k) })}
             options={PRESETS.map((o) => ({ value: o.key as PresetKey, label: o.label }))}
-            className="min-w-0 flex-1 @min-[620px]:max-w-md"
+            className="min-w-0 flex-1"
           />
           <IconButton label="Scegli le date" size="md" shape="square" active={period.preset === "custom"} onClick={() => setPicker({ from: period.from, to: period.to })}>
             <CalendarDays />
           </IconButton>
         </div>
-        <p className="text-(length:--fs-meta) text-grigio" aria-live="polite">
-          {loading ? "Aggiorno…" : `Numeri ${periodText(period)}`}
-        </p>
+        <dl className="grid min-w-0 flex-1 grid-cols-3 divide-x divide-blu-150 rounded-card border border-blu-150 bg-white">
+          {[
+            { k: "Cotture", v: fmt(t.cooks) },
+            { k: "Voti ospiti", v: fmt(t.reviews), s: t.avg != null ? `media ${fmt(t.avg)}` : undefined },
+            { k: all ? "Ricette" : "Ricette nuove", v: fmt(t.recipes) },
+          ].map((x) => (
+            <div key={x.k} className="flex min-w-0 flex-col px-3 py-1.5 @min-[620px]:flex-row @min-[620px]:items-baseline @min-[620px]:gap-2">
+              <dt className="truncate text-[0.8125rem] text-grigio @min-[620px]:order-2">
+                {x.k}
+                {x.s && <span className="hidden @min-[620px]:inline"> · {x.s}</span>}
+              </dt>
+              <dd className="tabular text-[1.25rem] leading-tight font-extrabold">{x.v}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
       {loadError && (
-        <FormError action={<Button size="sm" variant="secondary" onClick={() => void load(period.from, period.to)}>Riprova</Button>}>
-          Non riesco ad aggiornare le statistiche: quelle sotto potrebbero non essere del periodo scelto.
+        <FormError action={<Button size="sm" variant="secondary" onClick={() => void load(loadError)}>Riprova</Button>}>
+          Non riesco ad aggiornare le statistiche: quelle sotto sono ancora {periodText(period)}.
         </FormError>
       )}
 
-      <div className={clsx("flex flex-col gap-(--gap) transition-opacity", loading && "pointer-events-none opacity-60")}>
-        <div className="grid grid-cols-2 gap-2 @min-[760px]:grid-cols-3">
-          <Kpi label="Cotture" value={fmt(t.cooks)} sub={all ? "registrate in tutto" : "registrate nel periodo"} />
-          <Kpi label="Voti degli ospiti" value={fmt(t.reviews)} sub={t.avg != null ? `media ${fmt(t.avg)}` : "nessuno ancora"} />
-          <div className="col-span-2 @min-[760px]:col-span-1">
-            <Kpi label={all ? "Ricette" : "Ricette aggiunte"} value={fmt(t.recipes)} sub={all ? "nel ricettario" : "nel periodo"} />
+      {/* telefono: fila dei nomi sempre in vista */}
+      {phone && shown.length > 1 && (
+        <div ref={chipsRef} className="-mx-(--main-px) flex gap-1.5 overflow-x-auto px-(--main-px) pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Statistiche">
+          {shown.map((id, i) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={i === page}
+              onClick={() => goTo(i)}
+              className={clsx(
+                "hit-44 h-(--h-sm) shrink-0 rounded-full border px-3 text-[0.875rem] font-semibold whitespace-nowrap transition-colors",
+                i === page ? "border-blu-800 bg-blu-800 text-white" : "border-blu-200 bg-white text-blu-950"
+              )}
+            >
+              {TILE.get(id)!.short}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div ref={gridRef} className="flex flex-col gap-2">
+        {shown.length === 0 ? (
+          <div className="rounded-card border border-dashed border-blu-250 bg-white px-4 py-6 text-center">
+            <p className="font-semibold">Nessuna statistica scelta</p>
+            <Button variant="secondary" size="sm" className="mt-2" icon={<SlidersHorizontal />} onClick={() => setEditing(true)}>
+              Personalizza
+            </Button>
           </div>
-        </div>
-
-        <div className="grid items-start gap-(--gap) @min-[760px]:grid-cols-2">
-          <StatsCharts months={data.months} ratingDist={data.ratingDist} menuScores={data.menuScores} all={all} />
-        </div>
-
-        <div className="grid items-start gap-(--gap) @min-[760px]:grid-cols-2">
-          <Ranking
-            title="Più cucinate"
-            icon={<PotIcon />}
-            hint={all ? "volte in tutto" : "volte nel periodo"}
-            items={data.topCooked}
-            bar="bg-area-ricette"
-            empty={all ? "Nessuna cottura registrata." : "Nessuna cottura in questo periodo."}
-            unit={(v) => `${v}×`}
-          />
-          <Ranking
-            title="Più apprezzate dagli ospiti"
-            icon={<Star />}
-            hint="media dei voti, almeno 2 voti"
-            items={data.topRated}
-            bar="bg-giallo-ink"
-            max={10}
-            empty="Servono almeno 2 voti su una ricetta."
-          />
-          <Ranking
-            title="Ingredienti più usati"
-            icon={<GroceryBagIcon />}
-            hint="in quante ricette · × lo toglie dalle statistiche"
-            items={data.topIngredients}
-            bar="bg-area-ingredienti"
-            empty="Nessun ingrediente."
-            onExclude={exclude}
-            busy={excluding}
-          />
-          <Ranking title="Categorie" icon={<BookOpen />} hint="ricette per categoria" items={data.topCategories} bar="bg-area-vocabolario" empty="Nessuna categoria usata." />
-          <Ranking title="Tag" icon={<Tags />} hint="ricette per tag" items={data.topTags} bar="bg-area-vocabolario" empty="Nessun tag usato." />
-          {!all && (
-            <p className="flex items-start gap-2 px-1 text-(length:--fs-meta) text-grigio @min-[760px]:col-span-2">
-              <ChefHat className="mt-0.5 size-4 shrink-0" aria-hidden />
-              Ingredienti, categorie e tag contano le ricette aggiunte nel periodo; cotture e voti quelli avvenuti nel periodo.
-            </p>
-          )}
-        </div>
+        ) : (
+          <div
+            ref={trackRef}
+            onScroll={onScroll}
+            className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
+            style={{ gap: GAP }}
+          >
+            {pages.map((ids, pi) => (
+              <div
+                key={pi}
+                className="grid w-full shrink-0 snap-start"
+                style={{ gap: GAP, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: tileH }}
+                aria-label={multi ? `Pagina ${pi + 1} di ${pages.length}` : undefined}
+              >
+                {ids.map((id) => (
+                  <Tile key={id} def={TILE.get(id)!} data={data} all={all} height={tileH} onOpen={setFull} />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {multi && !phone && (
+          <div className="flex h-5 items-center justify-center gap-2">
+            {pages.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={`Pagina ${i + 1}`}
+                aria-current={i === page || undefined}
+                onClick={() => goTo(i)}
+                className={clsx("hit-44 size-2.5 rounded-full transition-colors", i === page ? "bg-blu-800" : "bg-blu-200 hover:bg-blu-250")}
+              />
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* classifica intera */}
+      <Modal open={!!fullDef} onClose={() => setFull(null)} title={fullDef?.title ?? ""} variant="drawer">
+        {fullDef && fullRank && (
+          <>
+            <p className="mb-2 text-(length:--fs-meta) text-grigio">{fullDef.hint(all, data)}</p>
+            <Ranking {...fullRank} />
+            {fullRank.footer && <p className="mt-3 text-[0.875rem]">{fullRank.footer}</p>}
+          </>
+        )}
+      </Modal>
+
+      {/* Personalizza: quali caselle e in che ordine, per questo dispositivo */}
+      <Modal
+        open={editing}
+        onClose={() => setEditing(false)}
+        title="Personalizza"
+        variant="drawer"
+        footer={
+          <div className="flex w-full items-center justify-between gap-2">
+            <Button variant="ghost" onClick={() => setPrefs(DEFAULT_PREFS)}>
+              Ripristina
+            </Button>
+            <Button onClick={() => setEditing(false)}>Fatto</Button>
+          </div>
+        }
+      >
+        <p className="mb-3 text-[0.875rem] text-grigio">
+          Vale solo su questo dispositivo.{" "}
+          {phone ? "Sul telefono si vedono una alla volta, da sfogliare." : `Su questo schermo ne stanno ${perPage} per pagina; le altre vanno nella pagina accanto.`}
+        </p>
+        <ReorderList values={prefs.order} onReorder={(order) => setPrefs({ ...prefs, order })} as="ul" className="flex flex-col divide-y divide-blu-150 rounded-card border border-blu-150 bg-white">
+          {prefs.order.map((id) => {
+            const def = TILE.get(id)!;
+            const on = !prefs.off.includes(id);
+            const pos = shown.indexOf(id);
+            return (
+              <ReorderRow key={id} value={id} as="li" className="flex min-h-12 items-center gap-2 bg-white px-2 first:rounded-t-card last:rounded-b-card" handleSize="h-9 w-7">
+                {(handle) => (
+                  <>
+                    {handle}
+                    <def.icon className={clsx("size-4 shrink-0", on ? "text-adm-900" : "text-grigio")} />
+                    <span className={clsx("min-w-0 flex-1 truncate", on ? "font-semibold" : "text-grigio")}>{def.title}</span>
+                    {on && !phone && <span className="tabular shrink-0 text-[0.75rem] text-grigio">p. {Math.floor(pos / perPage) + 1}</span>}
+                    <Switch
+                      checked={on}
+                      hideLabel
+                      label={`Mostra ${def.title}`}
+                      onChange={(v) => setPrefs({ ...prefs, off: v ? prefs.off.filter((x) => x !== id) : [...prefs.off, id] })}
+                    />
+                  </>
+                )}
+              </ReorderRow>
+            );
+          })}
+        </ReorderList>
+      </Modal>
 
       <Modal open={picker !== null} onClose={() => setPicker(null)} title="Scegli le date" size="sm">
         {picker && (
@@ -297,8 +555,7 @@ export function StatsBoard({ initial }: { initial: StatsData }) {
               <Button
                 disabled={!picker.from && !picker.to}
                 onClick={() => {
-                  setPeriod({ preset: "custom", ...picker });
-                  void load(picker.from, picker.to);
+                  void load({ preset: "custom", ...picker });
                   setPicker(null);
                 }}
               >
