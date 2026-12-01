@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
-import { X, Info, Plus, Users } from "lucide-react";
+import { X, Info, Link2, Plus, Users } from "lucide-react";
 import { Button, IconButton } from "@/components/ds/Button";
 import { Field, TextInput, TextArea, SearchField } from "@/components/ds/Field";
 import { HiddenTag, QuickRecipeTag } from "@/components/ds/Tag";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ds/Progress";
 import { ClocheIcon, LadleIcon } from "@/components/icons";
 import { AdminThumb } from "@/components/admin/AdminTable";
 import { FormBar, FormCard, FormError, rowFieldCls } from "@/components/admin/FormParts";
+import { PhotoAddTile, PhotoTile } from "@/components/admin/PhotoTiles";
 import { ReorderList, ReorderRow } from "@/components/ui/ReorderList";
 import type { RecipeSummary } from "@/lib/types";
 
@@ -50,6 +51,7 @@ export function MenuForm({ initialData }: Props) {
     initialData?.people != null ? String(initialData.people) : ""
   );
   const [photo, setPhoto] = useState(initialData?.photo ?? "");
+  const [photoByUrl, setPhotoByUrl] = useState(false);
   const [published, setPublished] = useState(initialData?.published ?? true);
 
   // Ricette selezionate (in ordine) + porzioni override per ricetta (recipeId → porzioni)
@@ -240,9 +242,29 @@ export function MenuForm({ initialData }: Props) {
                 />
               )}
             </Field>
-            <Field label="Foto (indirizzo)" className="col-span-2">
-              {(p) => <TextInput {...p} type="url" value={photo} onChange={(e) => setPhoto(e.target.value)} placeholder="https://…" />}
-            </Field>
+            {/* 11.5 · foto del menù: una sola, caricata come quelle delle ricette; l'indirizzo a mano resta come ripiego */}
+            <div className="col-span-2 flex flex-col gap-1.5">
+              <span className="text-[0.8125rem] font-semibold text-grigio">Foto</span>
+              <div className="flex flex-wrap items-center gap-2">
+                {photo.trim() && /^https?:\/\//.test(photo.trim()) ? (
+                  <PhotoTile src={photo.trim()} onRemove={() => setPhoto("")} removeLabel="Togli la foto del menù" />
+                ) : null}
+                <PhotoAddTile
+                  label={photo.trim() ? "Cambia" : "Aggiungi"}
+                  onUrl={(url) => {
+                    setPhoto(url);
+                    setPhotoByUrl(false);
+                  }}
+                />
+              </div>
+              {photoByUrl ? (
+                <TextInput type="url" value={photo} onChange={(e) => setPhoto(e.target.value)} placeholder="https://res.cloudinary.com/…" aria-label="Indirizzo della foto" />
+              ) : (
+                <Button variant="ghost" size="sm" onClick={() => setPhotoByUrl(true)} icon={<Link2 />} className="-ml-1.5 self-start">
+                  Da indirizzo
+                </Button>
+              )}
+            </div>
           </div>
         </FormCard>
 

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { BarChart3, ChefHat, LayoutGrid, LogOut, Plus, Upload } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal, Modal } from "@/components/ui/Modal";
 import { buttonClasses } from "@/components/ds/button-classes";
 import { useLogout } from "@/components/shell/AppNav";
 import { HubRow, hubListCls } from "@/components/admin/HubRow";
@@ -42,6 +42,8 @@ export function AdminMore({
   mode?: "hub" | "pages";
 }) {
   const [open, setOpen] = useState(false);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const pathname = usePathname();
   const logout = useLogout();
   const close = () => setOpen(false);
@@ -118,10 +120,10 @@ export function AdminMore({
           {ADMIN_YOU.map((y) => row(y.href, { icon: y.icon, area: "neutro", title: y.label, hint: y.hint }))}
           <button
             type="button"
-            onClick={logout}
-            className="flex min-h-13 w-full items-center gap-3 rounded-b-card px-3.5 py-2.5 text-left font-semibold text-blu-700 transition-colors hover:bg-blu-50"
+            onClick={() => setConfirmOut(true)}
+            className="flex min-h-13 w-full items-center gap-3 rounded-b-card px-3.5 py-2.5 text-left font-semibold text-rosa transition-colors hover:bg-rosa-50"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-[0.65rem] bg-adm-100">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-[0.65rem] bg-rosa-50">
               <LogOut className="size-[1.1rem]" aria-hidden />
             </span>
             Esci
@@ -139,6 +141,18 @@ export function AdminMore({
           </div>
         )}
       </Modal>
+      <ConfirmModal
+        open={confirmOut}
+        onClose={() => setConfirmOut(false)}
+        onConfirm={async () => {
+          setLeaving(true);
+          await logout();
+        }}
+        loading={leaving}
+        title="Vuoi uscire?"
+        message="Per tornare in cucina dovrai accedere di nuovo con nome utente e password."
+        confirmLabel="Esci"
+      />
     </>
   );
 }

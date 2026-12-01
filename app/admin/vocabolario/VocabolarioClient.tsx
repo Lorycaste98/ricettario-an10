@@ -166,7 +166,10 @@ export default function VocabolarioClient({ initialCategories, initialTags }: { 
         }
       >
         <SearchField value={tagQuery} onChange={(e) => setTagQuery(e.target.value)} placeholder="Cerca tag" aria-label="Cerca tag" />
-        <ul className="-my-1 max-h-[32rem] divide-y divide-blu-150 overflow-y-auto">
+        {/* overflow-y-auto rende scorrevole anche l'asse x: l'area toccabile 44px della matita
+            (hit-44) sborda di 7px a destra e su touch faceva scorrere la lista di lato. Margine
+            negativo + padding: l'area ci sta, e x resta chiuso */}
+        <ul className="-mx-2 -my-1 max-h-[32rem] divide-y divide-blu-150 overflow-x-hidden overflow-y-auto px-2">
           {shownTags.map((tag) => (
             <li key={tag.id} className="flex min-h-11 items-center gap-2.5 py-1">
               <span className="min-w-0 flex-1 truncate font-semibold">

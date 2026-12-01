@@ -15,7 +15,7 @@ import { GroceryBagIcon, PotIcon } from "@/components/icons";
 import { useLocalStore } from "@/lib/local-store";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
 import type { StatItem, StatsData } from "@/lib/admin-stats";
-import { MenuScores, MonthBars, RatingDistribution, WeekdayBars } from "@/components/admin/StatsCharts";
+import { MonthBars, RatingDistribution, WeekdayBars } from "@/components/admin/StatsCharts";
 
 /**
  * 13.3 · Statistiche (`/admin/statistiche`), versione del 30/11/2026 dopo la critica di Impeccable:
@@ -93,7 +93,7 @@ const TILES: TileDef[] = [
   { id: "top-rated", title: "Più apprezzate dagli ospiti", short: "Più apprezzate", icon: Star, hint: () => "media dei voti, almeno 2 voti" },
   { id: "rating-dist", title: "Come votano gli ospiti", short: "Voti 1–10", icon: Star, hint: () => "quante volte è stato dato ogni voto" },
   { id: "top-cooked", title: "Più cucinate", short: "Più cucinate", icon: PotIcon, hint: (all) => (all ? "volte in tutto" : "volte nel periodo") },
-  { id: "menu-scores", title: "Voto medio per menù", short: "Menù", icon: CalendarRange, hint: () => "un punto per cena, più grande con più voti" },
+  { id: "menu-scores", title: "Voto medio per menù", short: "Menù", icon: CalendarRange, hint: () => "media dei voti degli ospiti, la cena migliore in cima" },
   { id: "never-cooked", title: "Mai cucinate", short: "Mai cucinate", icon: Hourglass, hint: (_, d) => `${d.neverCooked.total} ricette pronte, le più vecchie prima` },
   { id: "weekday", title: "Quando si cucina", short: "Giorni", icon: CalendarDays, hint: () => "cotture per giorno della settimana" },
   { id: "reviews-month", title: "Voti degli ospiti per mese", short: "Voti per mese", icon: TrendingUp, hint: () => "la media è nel fumetto" },
@@ -182,6 +182,22 @@ function rankSpec(id: TileId, d: StatsData, all: boolean): RankSpec | null {
           </Link>
         ),
       };
+    case "menu-scores":
+      // era un grafico a punti sulla data: con cene vicine i nomi si coprivano (01/12/2026). Una
+      // classifica si legge sempre, e «Tutte» apre l'elenco intero come per le ricette
+      return {
+        items: [...d.menuScores]
+          .sort((a, b) => b.avg - a.avg || b.count - a.count)
+          .map((m) => ({
+            name: m.name,
+            value: m.avg,
+            href: `/menu/${m.id}`,
+            note: `${new Date(m.date).toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "")} · ${m.count} voti`,
+          })),
+        bar: "bg-oro-500",
+        max: 10,
+        empty: "Nessun menù votato in questo periodo.",
+      };
     case "categories":
       return { items: d.topCategories, bar: "bg-area-vocabolario", empty: "Nessuna categoria usata." };
     case "tags":
@@ -212,8 +228,6 @@ function chartFor(id: TileId, d: StatsData): ReactNode | string {
       );
     case "rating-dist":
       return d.ratingDist.some((n) => n > 0) ? <RatingDistribution dist={d.ratingDist} /> : "Nessun voto in questo periodo.";
-    case "menu-scores":
-      return d.menuScores.length ? <MenuScores scores={d.menuScores} /> : "Nessun menù votato in questo periodo.";
     case "weekday":
       return d.weekdays.some((n) => n > 0) ? <WeekdayBars weekdays={d.weekdays} /> : "Nessuna cottura in questo periodo.";
     default:

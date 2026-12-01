@@ -3,7 +3,7 @@
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { clsx } from "clsx";
 import { buttonClasses, headerIconCls } from "@/components/ds/button-classes";
-import { ChevronRight, Copy, Download, ExternalLink, FileDown, FileText, ImageIcon, Link2, Loader2, Share2 } from "lucide-react";
+import { Check, ChevronRight, Copy, ExternalLink, FileDown, FileText, ImageIcon, Link2, Loader2, Share2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ds/Button";
 import { CutleryIcon, PotIcon } from "@/components/icons";
@@ -68,7 +68,7 @@ interface Ready {
   notSaved?: boolean;
 }
 
-type Step = "choose" | "guest" | "guestOut" | "link" | "missing" | "ready";
+type Step = "choose" | "guest" | "guestOut" | "link" | "missing";
 
 function toPdfData(r: RecipeDetailResponse): RecipePdfData {
   return {
@@ -113,9 +113,11 @@ function canShareFile(file: File): boolean {
  *   portate (`GuestMenuEditor`, salvata col menù in `MenuGuestCard` su «Avanti»), poi tre uscite
  *   (27/11/2026): **PDF** A4 (`GuestMenuPdfDocument`), **Immagine** PNG (fotografia con
  *   `html-to-image` del foglio web `GuestMenuSheet` disegnato fuori schermo) e **Link** alla pagina
- *   pubblica `/ospiti/[token]` (Copia, Invia, Apri). File generato: «Scarica» e «Invia»
- *   (`navigator.share`, dove c'è). Il file si genera prima e si condivide dopo, con un tocco a parte: iOS accetta
- *   `navigator.share` solo dentro un gesto dell'utente, non al termine di un'attesa.
+ *   pubblica `/ospiti/[token]` (Copia, Invia, Apri). PDF e immagine si **scaricano da soli** appena
+ *   pronti (01/12/2026: prima c'era un passo «PDF pronto» con «Scarica»); la finestra resta sulla
+ *   scelta con la riga verde «Scaricato …» e, dove c'è, «Invia» (`navigator.share`): iOS accetta
+ *   `navigator.share` solo dentro un gesto dell'utente, non al termine di un'attesa, quindi resta un
+ *   tocco a parte. Ogni passo dopo il primo ha «Indietro».
  */
 export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: Ref<PdfButtonHandle>; className?: string }) {
   const { isAdmin } = useAuth();
@@ -138,6 +140,13 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     setStep(null);
     setError(null);
     setMissing(null);
+    setReady(null);
+  };
+
+  /** Cambio di passo: la riga «Scaricato» e gli errori valgono solo dove sono nati */
+  const go = (next: Step) => {
+    setStep(next);
+    setError(null);
     setReady(null);
   };
 
@@ -184,21 +193,18 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     ).toBlob();
   };
 
-  /** Consegna il file: l'admin sceglie fra Scarica e Invia, il visitatore lo scarica e basta */
+  /** Consegna il file: si scarica subito; l'admin resta nella finestra con «Scaricato» e, dove c'è, «Invia» */
   const deliver = (blob: Blob, fileName: string, notSaved?: boolean, kind: Ready["kind"] = "pdf") => {
-    if (isAdmin) {
-      setReady({ blob, fileName, notSaved, kind });
-      setStep("ready");
-    } else {
-      download(blob, fileName);
-      setStep(null);
-    }
+    download(blob, fileName);
+    if (isAdmin) setReady({ blob, fileName, notSaved, kind });
+    else setStep(null);
   };
 
   const exportKitchen = async (loaded?: Loaded[]) => {
     if (busy) return;
     setBusy("kitchen");
     setError(null);
+    setReady(null);
     try {
       let list = loaded;
       if (!list) {
@@ -226,6 +232,8 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
         }
         list = results;
       }
+      // da «Ricetta non disponibile» si torna alla scelta, dove compare «Scaricato»
+      if (loaded) setStep("choose");
       deliver(await buildKitchen(list), fileFor("cucina"));
     } catch (e) {
       console.error("Errore export PDF menù", e);
@@ -239,8 +247,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
   /* ── Per gli ospiti ── */
 
   const openGuest = async () => {
-    setStep("guest");
-    setError(null);
+    go("guest");
     if (guest) return;
     try {
       const res = await fetch(`/api/menus/${menu.id}/guest-card`);
@@ -270,13 +277,14 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     }
     setNotSaved(failed);
     setBusy(null);
-    setStep("guestOut");
+    go("guestOut");
   };
 
   const guestPdf = async () => {
     if (!guest || !draft || busy) return;
     setBusy("pdf");
     setError(null);
+    setReady(null);
     try {
       const card = toGuestCard(draft);
       const [{ pdf }, { GuestMenuPdfDocument }, logo] = await Promise.all([
@@ -306,6 +314,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     if (!node || busy) return;
     setBusy("image");
     setError(null);
+    setReady(null);
     try {
       const { toBlob } = await import("html-to-image");
       const opts = { pixelRatio: 2, style: { position: "static", left: "0", top: "0" } };
@@ -342,7 +351,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     }
   };
 
-  /* ── Pronto ── */
+  /* ── Scaricato ── */
 
   const share = async () => {
     if (!ready) return;
@@ -358,10 +367,8 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
   };
 
   const onButton = () => {
-    if (isAdmin) {
-      setStep("choose");
-      setError(null);
-    } else void exportKitchen();
+    if (isAdmin) go("choose");
+    else void exportKitchen();
   };
 
   useImperativeHandle(ref, () => ({ start: () => { if (busy === null && menu.recipes.length > 0) onButton(); } }));
@@ -379,16 +386,12 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
           ? "Link del menù"
           : step === "missing"
             ? "Ricetta non disponibile"
-            : step === "ready"
-              ? ready?.kind === "image"
-                ? "Immagine pronta"
-                : "PDF pronto"
-              : "Esporta il menù";
+            : "Esporta il menù";
 
   const footer =
     step === "guest" ? (
       <div className="flex w-full justify-between gap-2.5">
-        <Button variant="secondary" onClick={() => setStep("choose")} disabled={!!busy}>
+        <Button variant="secondary" onClick={() => go("choose")} disabled={!!busy}>
           Indietro
         </Button>
         <Button onClick={() => void saveGuest()} loading={busy === "guest"} disabled={!draft}>
@@ -396,6 +399,22 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
         </Button>
       </div>
     ) : undefined;
+
+  // Riga «Scaricato»: il file è già partito, qui si conferma e, dove si può, lo si manda
+  const saved = ready && (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-ctl border border-verde-200 bg-verde-50 px-3 py-2">
+      <Check className="size-5 shrink-0 text-verde" aria-hidden />
+      <p className="min-w-0 flex-1 text-(length:--fs-ctl)">
+        <span className="font-semibold text-verde">{ready.kind === "image" ? "Immagine scaricata" : "PDF scaricato"}</span>
+        <span className="block break-all text-grigio">{ready.fileName}</span>
+      </p>
+      {shareable && (
+        <Button size="sm" variant="secondary" icon={<Share2 />} onClick={() => void share()}>
+          Invia
+        </Button>
+      )}
+    </div>
+  );
 
   return (
     <>
@@ -417,6 +436,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
               disabled={!!busy}
               onClick={() => void openGuest()}
             />
+            {saved}
             {error && <FormError>{error}</FormError>}
           </div>
         )}
@@ -468,14 +488,14 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
               disabled={!!busy}
               onClick={() => {
                 setCopied(false);
-                setError(null);
-                setStep("link");
+                go("link");
               }}
             />
-            <Button variant="ghost" className="self-start" onClick={() => setStep("guest")} disabled={!!busy}>
+            {saved}
+            {error && <FormError>{error}</FormError>}
+            <Button variant="ghost" className="self-start" onClick={() => go("guest")} disabled={!!busy}>
               Indietro
             </Button>
-            {error && <FormError>{error}</FormError>}
             {/* foglio web fuori schermo: è quello che diventa l'immagine */}
             {guest && draft && (
               <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px]">
@@ -504,7 +524,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
                 <ExternalLink aria-hidden /> Apri
               </a>
             </div>
-            <Button variant="ghost" className="self-start" onClick={() => setStep("guestOut")}>
+            <Button variant="ghost" className="self-start" onClick={() => go("guestOut")}>
               Indietro
             </Button>
             {error && <FormError>{error}</FormError>}
@@ -524,8 +544,13 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
             ) : (
               <p className="text-grigio">{error}</p>
             )}
-            <div className="mt-5 flex justify-end gap-2.5">
-              <Button variant="secondary" onClick={close}>
+            <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+              {isAdmin && (
+                <Button variant="ghost" className="mr-auto" onClick={() => go("choose")} disabled={!!busy}>
+                  Indietro
+                </Button>
+              )}
+              <Button variant="secondary" onClick={close} disabled={!!busy}>
                 Annulla
               </Button>
               {missing && canSkip && (
@@ -537,26 +562,6 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
           </>
         )}
 
-        {step === "ready" && ready && (
-          <div className="flex flex-col gap-4">
-            <p className="flex items-center gap-2 font-semibold break-all">
-              <FileDown className="size-5 shrink-0 text-blu-800" aria-hidden />
-              {ready.fileName}
-            </p>
-            {ready.notSaved && <p className="text-[0.875rem] text-grigio">L&apos;organizzazione per portate non è stata salvata: la prossima volta riparte da capo.</p>}
-            <div className="flex flex-wrap gap-2.5">
-              <Button icon={<Download />} onClick={() => download(ready.blob, ready.fileName)}>
-                Scarica
-              </Button>
-              {shareable && (
-                <Button variant="secondary" icon={<Share2 />} onClick={() => void share()}>
-                  Invia
-                </Button>
-              )}
-            </div>
-            {error && <FormError>{error}</FormError>}
-          </div>
-        )}
       </Modal>
 
       <button

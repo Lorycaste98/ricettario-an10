@@ -1,15 +1,16 @@
 "use client";
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { clsx } from "clsx";
-import { Info, ImageIcon, ImagePlus, ListOrdered, Star, X, Check, StickyNote, LockOpen, RotateCcw, Plus, Link2 } from "lucide-react";
+import { Info, ImageIcon, ListOrdered, Star, X, Check, StickyNote, LockOpen, RotateCcw, Plus, Link2 } from "lucide-react";
 import { Button, IconButton } from "@/components/ds/Button";
 import { Field, TextInput, TextArea, ReadonlyValue } from "@/components/ds/Field";
 import { Switch } from "@/components/ds/Controls";
 import { StepNumber } from "@/components/ds/Progress";
 import { GroceryBagIcon } from "@/components/icons";
 import { FormBar, FormCard, FormError, MiniChip, StepKindPicker, rowFieldCls } from "@/components/admin/FormParts";
+import { PhotoAddTile, photoTileCls } from "@/components/admin/PhotoTiles";
 import { IngredientCombobox } from "@/components/ui/IngredientCombobox";
 import { CategoryCombobox } from "@/components/ui/CategoryCombobox";
 import { TagCombobox } from "@/components/ui/TagCombobox";
@@ -83,74 +84,6 @@ interface Props {
   categories: Category[];
   tags: Tag[];
   initialData?: RecipeFormData;
-}
-
-// ─── Cloudinary upload ────────────────────────────────────────────────────────
-
-async function uploadToCloudinary(file: File): Promise<string> {
-  const sigRes = await fetch("/api/upload");
-  if (!sigRes.ok) throw new Error("Impossibile ottenere la firma di upload");
-  const { signature, timestamp, apiKey, cloudName, folder } = await sigRes.json() as {
-    signature: string; timestamp: number; apiKey: string; cloudName: string; folder: string;
-  };
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("signature", signature);
-  formData.append("timestamp", String(timestamp));
-  formData.append("api_key", apiKey);
-  formData.append("folder", folder);
-  const uploadRes = await fetch(
-    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,
-    { method: "POST", body: formData }
-  );
-  if (!uploadRes.ok) throw new Error("Upload su Cloudinary fallito");
-  const data = await uploadRes.json() as { secure_url: string };
-  return data.secure_url;
-}
-
-// ─── Foto (11.5) ──────────────────────────────────────────────────────────────
-
-const photoTileCls = "relative size-[4.75rem] shrink-0 overflow-hidden rounded-[0.75rem]";
-
-/** Tessera tratteggiata «Aggiungi»: sceglie un file e lo carica su Cloudinary */
-function PhotoAddTile({ onUrl }: { onUrl: (url: string) => void }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-
-  const handleChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError(null);
-    try {
-      onUrl(await uploadToCloudinary(file));
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Errore upload");
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  };
-
-  return (
-    <>
-      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleChange} />
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-        className={clsx(
-          photoTileCls,
-          "flex flex-col items-center justify-center gap-1 border-2 border-dashed border-blu-250 bg-blu-100 text-[0.6875rem] font-semibold text-blu-800 transition-colors hover:bg-blu-120 disabled:cursor-wait"
-        )}
-      >
-        <ImagePlus className={clsx("size-5", uploading && "animate-pulse motion-reduce:animate-none")} aria-hidden />
-        {uploading ? "Carico…" : "Aggiungi"}
-      </button>
-      {uploadError && <p className="basis-full text-[0.8125rem] text-rosa">{uploadError}</p>}
-    </>
-  );
 }
 
 // ─── Righe ingrediente (11.3) ─────────────────────────────────────────────────

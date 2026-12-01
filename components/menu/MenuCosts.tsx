@@ -194,7 +194,9 @@ export function MenuCosts({
               </IconButton>
             </div>
           ))}
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+          {/* vanno a capo invece di scorrere: nella fila scorrevole l'area toccabile (hit-44) sbordava
+              in verticale e su touch la fila scorreva anche in su, tagliando le pastiglie in alto */}
+          <div className="flex flex-wrap gap-1.5">
             <Chip icon={<Plus aria-hidden />} onClick={() => addLine()}>
               Voce
             </Chip>

@@ -28,7 +28,6 @@ import type { AdminArea } from "@/components/admin/admin-sections";
  */
 const TODO_META: Record<HubTodo["key"], { title: string; icon: ComponentType<{ className?: string }>; area: AdminArea }> = {
   "menu-non-pronti": { title: "Menù in programma non pronti", icon: ClocheIcon, area: "menu" },
-  "foglio-ospiti": { title: "Menù senza foglio per gli ospiti", icon: ClocheIcon, area: "menu" },
   ricette: { title: "Ricette non pronte", icon: EyeOff, area: "ricette" },
   ingredienti: { title: "Ingredienti forse doppi", icon: Copy, area: "ingredienti" },
 };

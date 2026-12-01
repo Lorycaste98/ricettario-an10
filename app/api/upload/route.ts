@@ -36,11 +36,16 @@ export async function GET() {
 
   const timestamp = Math.round(Date.now() / 1000);
 
+  // Trasformazione in ingresso: Cloudinary salva al massimo 1600px di lato lungo, qualità
+  // automatica. Il browser rimpicciolisce già (lib/upload.ts): questa è la rete di sicurezza.
+  // Firmata: il client non può toglierla o cambiarla.
+  const transformation = "c_limit,w_1600,h_1600,q_auto";
+
   const signature = cloudinary.utils.api_sign_request(
-    { timestamp, folder },
+    { timestamp, folder, transformation },
     apiSecret
   );
 
-  return ok({ signature, timestamp, apiKey, cloudName, folder });
+  return ok({ signature, timestamp, apiKey, cloudName, folder, transformation });
 }
 

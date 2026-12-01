@@ -7,7 +7,7 @@ import "server-only";
 import { db } from "@/lib/db";
 
 export interface HubTodo {
-  key: "ricette" | "menu-non-pronti" | "foglio-ospiti" | "ingredienti";
+  key: "ricette" | "menu-non-pronti" | "ingredienti";
   count: number;
   /** riga sotto il titolo (un esempio concreto) */
   hint: string;
@@ -57,7 +57,7 @@ export async function getHubData(nextMenuId: number | null): Promise<HubData> {
     db.menu.findMany({
       where: { date: { gte: since } },
       orderBy: { date: "asc" },
-      select: { id: true, name: true, date: true, published: true, guestCard: { select: { menuId: true } } },
+      select: { id: true, name: true, date: true, published: true },
     }),
     db.ingredientMaster.findMany({ select: { name: true } }),
     db.review.findMany({
@@ -87,14 +87,6 @@ export async function getHubData(nextMenuId: number | null): Promise<HubData> {
       count: notReady.length,
       hint: `${notReady[0].name}${notReady[0].date ? ` · ${fmtDay(notReady[0].date)}` : ""}`,
       href: `/menu/${notReady[0].id}`,
-    });
-  const noSheet = upcoming.filter((m) => !m.guestCard);
-  if (noSheet.length)
-    todos.push({
-      key: "foglio-ospiti",
-      count: noSheet.length,
-      hint: `${noSheet[0].name}${noSheet[0].date ? ` · ${fmtDay(noSheet[0].date)}` : ""}`,
-      href: `/menu/${noSheet[0].id}`,
     });
   if (hiddenRecipes)
     todos.push({
