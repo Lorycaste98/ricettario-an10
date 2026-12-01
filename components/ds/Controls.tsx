@@ -55,6 +55,7 @@ export function VisibilityToggle({
   disabled,
   compact = false,
   iconOnlyNarrow = false,
+  size = "sm",
   labels = { on: "Pronta", off: "Non pronta" },
   className,
 }: {
@@ -63,6 +64,8 @@ export function VisibilityToggle({
   disabled?: boolean;
   compact?: boolean;
   iconOnlyNarrow?: boolean;
+  /** `sm` (default) = testate dei dettagli e liste; `md` = alto come i bottoni accanto (barra dei form 11.1) */
+  size?: "sm" | "md";
   labels?: { on: string; off: string };
   className?: string;
 }) {
@@ -78,10 +81,11 @@ export function VisibilityToggle({
       disabled={disabled}
       onClick={onToggle}
       className={clsx(
-        "hit-44 inline-flex h-(--h-sm) shrink-0 items-center justify-center gap-[0.4em] overflow-hidden rounded-[0.625rem] border text-[0.875rem] font-bold transition-colors duration-300 disabled:cursor-progress",
+        "hit-44 inline-flex shrink-0 items-center justify-center gap-[0.4em] overflow-hidden border font-bold transition-colors duration-300 disabled:cursor-progress",
+        size === "md" ? "h-(--h-btn) rounded-ctl text-(length:--fs-body)" : "h-(--h-sm) rounded-[0.625rem] text-[0.875rem]",
         "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/35 [&_svg]:size-[1.2em] [&_svg]:shrink-0",
-        compact ? "w-(--h-sm)" : "pr-[0.85em] pl-[0.6em]",
-        iconOnlyNarrow && !compact && "@max-[620px]:w-(--h-sm) @max-[620px]:px-0",
+        compact ? (size === "md" ? "w-(--h-btn)" : "w-(--h-sm)") : "pr-[0.85em] pl-[0.6em]",
+        iconOnlyNarrow && !compact && (size === "md" ? "@max-[620px]:w-(--h-btn) @max-[620px]:px-0" : "@max-[620px]:w-(--h-sm) @max-[620px]:px-0"),
         published
           ? "border-verde-200 bg-verde-50 text-verde hover:brightness-[.97]"
           : "border-dashed border-blu-200 bg-neutro-50 text-grigio hover:bg-blu-100",

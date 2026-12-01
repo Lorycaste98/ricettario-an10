@@ -62,7 +62,7 @@ export function FormBar({
         <X className="size-5" aria-hidden />
       </button>
       <h1 className="min-w-0 flex-1 truncate text-(length:--fs-sec) font-bold">{title}</h1>
-      <VisibilityToggle published={published} onToggle={onTogglePublished} labels={publishedLabels} iconOnlyNarrow />
+      <VisibilityToggle published={published} onToggle={onTogglePublished} labels={publishedLabels} iconOnlyNarrow size="md" />
       <Button variant="secondary" onClick={onCancel} className="@max-[619px]:hidden">
         Annulla
       </Button>
