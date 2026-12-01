@@ -15,6 +15,7 @@ import { ok, err } from "@/lib/api";
 import { requireAdmin } from "@/lib/session";
 import { defaultGuestCard, normalizeGuestCard } from "@/lib/menu-guest-card";
 import { guestMenuData, storedGuestCard } from "@/lib/guest-menu";
+import { ensureShortCode } from "@/lib/short-code";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -30,8 +31,10 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (!data) return err("Menu non trovato", 404);
   const { recipes, theme } = data;
   const { card, canSave } = await storedGuestCard(menuId, recipes, theme);
-  // token del link pubblico `/ospiti/[token]` (lo stesso delle recensioni: stesso pubblico)
-  return ok({ card: card ?? defaultGuestCard(recipes, theme), isDefault: !card, canSave, recipes, token: data.menu.reviewToken });
+  // token del link pubblico `/ospiti/[token]` (lo stesso delle recensioni: stesso pubblico) e il
+  // suo codice corto `/o/[code]` (lib/short-code.ts), quello che si copia e si manda
+  const code = await ensureShortCode(data.menu.reviewToken).catch(() => null);
+  return ok({ card: card ?? defaultGuestCard(recipes, theme), isDefault: !card, canSave, recipes, token: data.menu.reviewToken, code });
 }
 
 export async function PUT(request: NextRequest, { params }: Params) {

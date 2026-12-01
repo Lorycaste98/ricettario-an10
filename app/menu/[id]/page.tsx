@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import QRCode from "qrcode";
 import { db } from "@/lib/db";
 import { flattenRecipe } from "@/lib/api";
 import { getMenuDetail } from "@/lib/queries";
 import { getSession } from "@/lib/session";
-import { getSiteUrl } from "@/lib/site-url";
+import { reviewShare } from "@/lib/review-share";
 import { formatMinutes, formatServings } from "@/lib/types";
 import { resolveServeAt, computeStart, startLabel } from "@/lib/cook-schedule";
 import type { Metadata } from "next";
@@ -60,12 +59,9 @@ export default async function MenuDetailPage({ params }: Params) {
   const serve = resolveServeAt(menu.date, menu.servingTime);
 
   // Link + QR di recensione (solo admin): generati server-side, mai inviati ai visitatori
-  let reviewUrl: string | null = null;
-  let reviewQr: string | null = null;
-  if (session) {
-    reviewUrl = `${getSiteUrl()}/recensisci/${menu.reviewToken}`;
-    reviewQr = await QRCode.toDataURL(reviewUrl, { margin: 1, width: 400 });
-  }
+  const share = session ? await reviewShare(menu.reviewToken) : null;
+  const reviewUrl = share?.url ?? null;
+  const reviewQr = share?.qrDataUrl ?? null;
 
   const recipes = menu.recipes as {
     order: number;

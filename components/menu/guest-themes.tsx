@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Svg, G, Path, Circle, Ellipse, Line, Polygon, Rect } from "./guest-svg";
 import { PDF } from "@/components/recipe/pdf-colors";
 import { GUEST_THEME_INK, type GuestTheme } from "@/lib/menu-guest-card";
@@ -54,7 +55,7 @@ export const THEME: Record<GuestTheme, ThemeStyle> = {
     band: CARD.red,
     bandSoft: "#f6e3c4",
     titleFont: "Courier-Bold",
-    titleScale: 0.8,
+    titleScale: 0.85,
     bandTop: 40,
   },
   compleanno: {
@@ -514,63 +515,58 @@ export function Divider({ theme, k, color }: { theme: GuestTheme; k: number; col
 }
 
 /**
- * Decori della fascia in cima del formato telefono (larga `W`, alta `H`). Il titolo occupa la
- * parte sinistra (fino a `BAND_TEXT_RIGHT`): fiocchi e coriandoli stanno nella striscia a destra.
+ * Decori del foglio **web** (`GuestMenuSheet`: pagina `/ospiti/[token]` e immagine PNG), rifatto il
+ * 01/12/2026 come il PDF in piccolo. Pezzi a misura fissa ancorati agli angoli (`position:absolute`),
+ * così reggono qualsiasi larghezza del foglio (360–440px) senza misurarla; il festone del compleanno
+ * scala con la larghezza (viewBox + `width:100%`). La cornice a righe e i filetti li disegna il foglio.
  */
-export const BAND_TEXT_RIGHT = 300;
-
-export function BandDecor({ theme, W, H }: { theme: GuestTheme; W: number; H: number }) {
-  const x0 = BAND_TEXT_RIGHT + 8;
-  const sw = W - x0 - 8;
+export function WebSheetDecor({ theme }: { theme: GuestTheme }) {
+  const abs = (pos: CSSProperties): CSSProperties => ({ position: "absolute", ...pos });
+  if (theme === "natale")
+    return (
+      <>
+        <Svg width={92} height={84} viewBox="0 0 92 84" style={abs({ top: 18, right: 16 })}>
+          <Postmark x={24} y={44} r={17} color={CARD.brown} />
+          <G transform="rotate(6 62 40)">
+            <Stamp x={40} y={8} w={44} h={54} bg={CARD.kraft} />
+          </G>
+        </Svg>
+        <Svg width={84} height={58} viewBox="0 0 84 58" style={abs({ bottom: 18, left: 18 })}>
+          <GeoTree x={24} y={54} h={42} color={CARD.green} star={CARD.red} />
+          <GeoTree x={50} y={54} h={28} color={CARD.green} />
+        </Svg>
+      </>
+    );
+  if (theme === "compleanno")
+    return (
+      <>
+        <Svg viewBox="0 0 400 56" style={abs({ top: 14, left: 14, right: 14, width: "calc(100% - 28px)", height: "auto" })}>
+          <Bunting x0={6} x1={394} y={4} sag={9} n={13} h={20} />
+        </Svg>
+        <Svg width={60} height={78} viewBox="0 0 60 78" style={abs({ bottom: 16, left: 14 })}>
+          <Balloon x={22} y={22} r={12} color={PARTY[0]} tx={30} ty={76} />
+          <Balloon x={40} y={30} r={10} color={PARTY[2]} tx={30} ty={76} />
+        </Svg>
+        <Svg width={60} height={78} viewBox="0 0 60 78" style={abs({ bottom: 16, right: 14 })}>
+          <Balloon x={38} y={22} r={12} color={PARTY[3]} tx={30} ty={76} />
+          <Balloon x={20} y={30} r={10} color={PARTY[1]} tx={30} ty={76} />
+        </Svg>
+      </>
+    );
   return (
-    <Svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ position: "absolute", top: 0, left: 0 }}>
-      {theme === "natale" && (
-        <G>
-          <CandyStripe x={0} y={0} w={W} h={10} a="#ffffff" b={CARD.red} />
-          <G transform={`rotate(6 ${f(x0 + sw * 0.55)} ${f(80)})`}>
-            <Stamp x={x0 + sw * 0.55 - 26} y={46} w={52} h={64} bg={CARD.red} />
+    <>
+      {[
+        { top: 14, left: 14, t: undefined },
+        { top: 14, right: 14, t: "translate(44,0) scale(-1,1)" },
+        { bottom: 14, left: 14, t: "translate(0,44) scale(1,-1)" },
+        { bottom: 14, right: 14, t: "translate(44,44) scale(-1,-1)" },
+      ].map(({ t, ...pos }, i) => (
+        <Svg key={i} width={44} height={44} viewBox="0 0 44 44" style={abs(pos)}>
+          <G transform={t}>
+            <Corner len={40} color={GOLD} />
           </G>
-        </G>
-      )}
-      {theme === "compleanno" && (
-        <G>
-          {/* sulla fascia rossa niente bandierine rosse */}
-          <Bunting x0={-6} x1={W + 6} y={-2} sag={10} n={12} h={20} colors={PARTY.slice(1)} />
-          <Confetti count={16} seed={11} areas={[[x0, 50, sw, H - 64]]} />
-        </G>
-      )}
-      {theme === "evento" && (
-        <G>
-          <G transform="translate(14,14)">
-            <Corner len={34} color={GOLD} />
-          </G>
-          <G transform={`translate(${W - 14},14) scale(-1,1)`}>
-            <Corner len={34} color={GOLD} />
-          </G>
-        </G>
-      )}
-    </Svg>
-  );
-}
-
-/** Ornamento in fondo al formato telefono */
-export function BottomOrnament({ theme }: { theme: GuestTheme }) {
-  return (
-    <Svg width={140} height={74} viewBox="0 0 140 74" style={{ marginBottom: 6 }}>
-      {theme === "natale" && (
-        <G>
-          <TwineBow x0={14} x1={126} y={60} color={CARD.brown} bow={CARD.red} />
-          <WaxSeal x={70} y={28} r={20} color={CARD.red} />
-        </G>
-      )}
-      {theme === "compleanno" && (
-        <G>
-          <Balloon x={52} y={24} r={13} color={PARTY[0]} tx={70} ty={72} />
-          <Balloon x={88} y={22} r={12} color={PARTY[2]} tx={70} ty={72} />
-          <Balloon x={70} y={16} r={12} color={PARTY[1]} tx={70} ty={72} />
-        </G>
-      )}
-      {theme === "evento" && <Laurel x={70} y={66} s={1.1} />}
-    </Svg>
+        </Svg>
+      ))}
+    </>
   );
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ds/Button";
 import { CutleryIcon, PotIcon } from "@/components/icons";
 import { FormError } from "@/components/admin/FormParts";
 import { Skeleton } from "@/components/ds/Progress";
+import { Banner } from "@/components/ds/Feedback";
 import { useAuth } from "@/components/AuthProvider";
 import {
   urlToDataUrl,
@@ -56,6 +57,8 @@ interface GuestData {
   canSave: boolean;
   /** token del link pubblico `/ospiti/[token]` */
   token: string;
+  /** codice del link corto `/o/[code]`; null se non si è potuto assegnare */
+  code: string | null;
 }
 
 /** File pronto (PDF o immagine): si scarica o si manda con il foglio di condivisione del sistema */
@@ -252,8 +255,8 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     try {
       const res = await fetch(`/api/menus/${menu.id}/guest-card`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { card: GuestCard; recipes: GuestRecipe[]; canSave: boolean; token: string };
-      setGuest({ recipes: data.recipes, canSave: data.canSave, token: data.token });
+      const data = (await res.json()) as { card: GuestCard; recipes: GuestRecipe[]; canSave: boolean; token: string; code: string | null };
+      setGuest({ recipes: data.recipes, canSave: data.canSave, token: data.token, code: data.code });
       setDraft(toEditorState(data.card));
     } catch (e) {
       console.error("Errore lettura foglio ospiti", e);
@@ -317,6 +320,8 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     setReady(null);
     try {
       const { toBlob } = await import("html-to-image");
+      // i caratteri del foglio (guest-fonts.ts) devono essere caricati prima della fotografia
+      await document.fonts.ready;
       const opts = { pixelRatio: 2, style: { position: "static", left: "0", top: "0" } };
       // Safari a volte disegna le immagini solo dal secondo giro: il primo «scalda» la cache
       await toBlob(node, opts).catch(() => null);
@@ -331,7 +336,8 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
     }
   };
 
-  const guestUrl = () => (guest ? `${window.location.origin}/ospiti/${guest.token}` : "");
+  // link corto `/o/[code]` (lib/short-code.ts); senza codice quello lungo col token
+  const guestUrl = () => (guest ? `${window.location.origin}${guest.code ? `/o/${guest.code}` : `/ospiti/${guest.token}`}` : "");
 
   const copyLink = async () => {
     try {
@@ -376,6 +382,8 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
   const shareable = ready ? canShareFile(new File([ready.blob], ready.fileName, { type: ready.blob.type || "application/pdf" })) : false;
   const canShareUrl = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const canSkip = missing?.loaded.some((r) => !r.quick) ?? false;
+  // piatti fuori da ogni portata: nel foglio per gli ospiti vanno in fondo (avviso prima di esportare)
+  const loose = guest && draft ? guestSheet(toGuestCard(draft), guest.recipes).loose.length : 0;
 
   const title =
     step === "guest"
@@ -465,6 +473,17 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
         {step === "guestOut" && (
           <div className="flex flex-col gap-2.5">
             {notSaved && <p className="text-[0.875rem] text-grigio">L&apos;organizzazione per portate non è stata salvata: il link mostra quella di prima.</p>}
+            {loose > 0 && (
+              <Banner
+                action={
+                  <Button size="sm" variant="secondary" onClick={() => go("guest")} disabled={!!busy}>
+                    Sistema
+                  </Button>
+                }
+              >
+                {loose === 1 ? "1 piatto senza portata: finirà" : `${loose} piatti senza portata: finiranno`} in fondo, senza titolo.
+              </Banner>
+            )}
             <ChoiceCard
               icon={<FileText />}
               title="PDF"

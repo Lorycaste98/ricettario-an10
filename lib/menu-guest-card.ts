@@ -189,3 +189,13 @@ export function guestSheet(card: GuestCard, recipes: GuestRecipe[]): GuestSheet 
     .filter((c) => c.dishes.length > 0);
   return { theme: card.theme, loose: unassignedRecipes(card, recipes).map((r) => r.name), courses };
 }
+
+/** «Sabato 26 dicembre 2026 · ore 20:00» (fuso Europe/Rome): riga della data del menù per gli ospiti (web, PDF, anteprima del link) */
+export function serveLine(date: string | null, servingTime: string | null): string | null {
+  if (!date) return null;
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return null;
+  const day = d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Rome" });
+  const cap = day.charAt(0).toUpperCase() + day.slice(1);
+  return servingTime ? `${cap} · ore ${servingTime}` : cap;
+}

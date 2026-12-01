@@ -1,6 +1,6 @@
 import { Document, Page, View, Text, Image, StyleSheet, Svg, G, Path, Circle, Ellipse, Line, Polygon, Rect } from "@react-pdf/renderer";
 import { SvgShapesContext, type SvgShapes } from "./guest-svg";
-import type { GuestSheet } from "@/lib/menu-guest-card";
+import { serveLine, type GuestSheet } from "@/lib/menu-guest-card";
 import type { MenuPdfMeta } from "./MenuPdfDocument";
 import { Divider, SheetDecor, THEME, TopOrnament } from "./guest-themes";
 
@@ -20,21 +20,6 @@ import { Divider, SheetDecor, THEME, TopOrnament } from "./guest-themes";
 const TIMES = "Times-Roman";
 const TIMES_I = "Times-Italic";
 const SANS_B = "Helvetica-Bold";
-
-function serveLine(date: string | null, servingTime: string | null): string | null {
-  if (!date) return null;
-  const d = new Date(date);
-  if (isNaN(d.getTime())) return null;
-  const day = d.toLocaleDateString("it-IT", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Europe/Rome",
-  });
-  const cap = day.charAt(0).toUpperCase() + day.slice(1);
-  return servingTime ? `${cap} · ore ${servingTime}` : cap;
-}
 
 export function GuestMenuPdfDocument({
   menu,
@@ -75,7 +60,7 @@ function SheetPage({ menu, sheet, logo }: { menu: MenuPdfMeta; sheet: GuestSheet
   // Altezza stimata (a scala 1) per stringere le portate se non ci stanno in una pagina
   const titleLines = Math.ceil(menu.name.length / 22);
   const descLines = menu.description ? Math.ceil(menu.description.length / 60) : 0;
-  const header = 62 + 36 + 20 + titleLines * 38 + (when ? 26 : 0) + descLines * 17 + 52;
+  const header = 62 + 36 + titleLines * 38 + (when ? 26 : 0) + descLines * 17 + 52;
   const dishes = sheet.loose.length + sheet.courses.reduce((s, c) => s + c.dishes.length, 0);
   const body = dishes * 25 + sheet.courses.length * 52 + (sheet.loose.length ? 26 : 0);
   const avail = (H - padTop - padBottom) / k - 40;
@@ -93,7 +78,6 @@ function SheetPage({ menu, sheet, logo }: { menu: MenuPdfMeta; sheet: GuestSheet
     frame: { position: "absolute", top: 20 * k, left: 20 * k, right: 20 * k, bottom: 20 * k, borderWidth: 1.4 * k, borderColor: t.frame },
     frameIn: { position: "absolute", top: 25 * k, left: 25 * k, right: 25 * k, bottom: 25 * k, borderWidth: 0.6 * k, borderColor: t.frameIn },
     body: { flexGrow: 1, justifyContent: "center", alignItems: "center" },
-    kicker: { fontFamily: SANS_B, fontSize: 8.5 * k, letterSpacing: 3.5 * k, color: t.soft, textTransform: "uppercase", marginBottom: 10 * k },
     title: { fontFamily: t.titleFont, fontSize: 32 * k * (t.titleScale ?? 1), lineHeight: 1.15, textAlign: "center", color: t.title, maxWidth: 420 * k },
     when: { fontFamily: TIMES_I, fontSize: 13 * k, color: t.ink, marginTop: 10 * k, textAlign: "center" },
     desc: { fontFamily: TIMES_I, fontSize: 11.5 * k, lineHeight: 1.45, color: t.soft, marginTop: 8 * k, textAlign: "center", maxWidth: 380 * k },
@@ -108,10 +92,11 @@ function SheetPage({ menu, sheet, logo }: { menu: MenuPdfMeta; sheet: GuestSheet
     },
     dish: { fontFamily: TIMES, fontSize: 15.5 * k * s, lineHeight: 1.3, textAlign: "center", marginBottom: 5 * k * s, maxWidth: 360 * k },
     // logo orizzontale (720×236)
-    logo: { width: 73 * k, height: 24 * k, marginBottom: 12 * k },
+    logo: { width: 73 * k, height: 24 * k, marginBottom: 16 * k },
   });
 
-  const allCourses = [...(sheet.loose.length ? [{ name: "", dishes: sheet.loose }] : []), ...sheet.courses];
+  // senza portata in fondo, senza titolo (01/12/2026): in cima sembravano il primo servizio
+  const allCourses = [...sheet.courses, ...(sheet.loose.length ? [{ name: "", dishes: sheet.loose }] : [])];
 
   return (
     <Page size="A4" style={st.page}>
@@ -122,7 +107,6 @@ function SheetPage({ menu, sheet, logo }: { menu: MenuPdfMeta; sheet: GuestSheet
         <TopOrnament theme={sheet.theme} k={k} />
         {/* eslint-disable-next-line jsx-a11y/alt-text -- componente PDF di react-pdf */}
         {logo && <Image src={logo} style={st.logo} />}
-        <Text style={st.kicker}>Menù</Text>
         <Text style={st.title}>{menu.name}</Text>
         {when ? <Text style={st.when}>{when}</Text> : null}
         {menu.description ? <Text style={st.desc}>{menu.description}</Text> : null}

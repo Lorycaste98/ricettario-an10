@@ -245,6 +245,8 @@ model Menu {
   published   Boolean      @default(true)
   /** Token segreto per il link pubblico "recensisci le ricette di questo menù" (/recensisci/[token]) */
   reviewToken String       @unique
+  /** Codice corto dei link per gli ospiti (`/o/[code]` = menù, `/v/[code]` = voti): punta allo stesso menù del token. Nullo finché `lib/short-code.ts` non lo assegna */
+  shortCode   String?      @unique
   /** Contatore recensioni anonime di questo menù: alimenta il nickname progressivo "Ospite N" */
   anonymousReviewCount Int @default(0)
   createdAt   DateTime     @default(now())
