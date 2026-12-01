@@ -248,28 +248,37 @@ export function ReviewsBrowser({
             if (groupBy === "none") return <div key={g.key}>{grid}</div>;
             return (
               // 12.8 · gruppo apribile
+              // primo livello = ciò che si è scelto in «Raggruppa per»: quadratino del colore di area,
+              // titolo grande e riga di riepilogo; ospiti e piatti scendono a cascata sotto
               <section key={g.key} className="overflow-hidden rounded-card border border-blu-150 bg-white">
-                <div className="flex min-h-12 items-center gap-2 pr-3">
+                <div className="flex min-h-15 items-center gap-3 py-2.5 pr-3.5 pl-2">
                   <button
                     type="button"
                     onClick={() => toggle(`${groupBy}:${g.key}`)}
                     aria-expanded={!isCollapsed}
                     aria-label={`${isCollapsed ? "Apri" : "Chiudi"} ${g.title}`}
-                    className="flex h-12 shrink-0 items-center gap-2 pl-3 text-grigio"
+                    className="flex h-11 shrink-0 items-center gap-1.5 rounded-[0.65rem] pl-1 text-grigio hover:bg-blu-50"
                   >
                     <ChevronRight className={`size-4 transition-transform ${isCollapsed ? "" : "rotate-90"}`} aria-hidden />
                     <GroupIcon kind={g.kind} hasMenu={g.key !== NO_MENU} />
                   </button>
-                  {g.href ? (
-                    <Link href={g.href} className="min-w-0 flex-1 truncate font-bold hover:underline">
-                      {g.title}
-                    </Link>
-                  ) : (
-                    <button type="button" onClick={() => toggle(`${groupBy}:${g.key}`)} className="min-w-0 flex-1 truncate text-left font-bold">
-                      {g.title}
-                    </button>
-                  )}
-                  <GuestRatingTag value={avgOf(g.reviews)} count={g.reviews.length} />
+                  <span className="min-w-0 flex-1">
+                    {g.href ? (
+                      <Link href={g.href} className="line-clamp-2 text-(length:--fs-sec) leading-tight font-bold text-pretty hover:underline">
+                        {g.title}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => toggle(`${groupBy}:${g.key}`)}
+                        className="line-clamp-2 w-full text-left text-(length:--fs-sec) leading-tight font-bold text-pretty"
+                      >
+                        {g.title}
+                      </button>
+                    )}
+                    <span className="mt-0.5 block text-(length:--fs-meta) text-grigio">{groupSummary(g)}</span>
+                  </span>
+                  <GuestRatingTag value={avgOf(g.reviews)} />
                 </div>
                 {!isCollapsed &&
                   (groupBy === "menu" ? (
@@ -295,12 +304,44 @@ export function ReviewsBrowser({
   );
 }
 
+/** Icona del gruppo sul quadratino col colore di area (come le righe dell'hub, 13.2) */
 function GroupIcon({ kind, hasMenu }: { kind: GroupBy; hasMenu: boolean }) {
-  if (kind === "recipe") return <BookOpen className="size-4 shrink-0 text-area-ricette" aria-hidden />;
-  if (kind === "date") return <CalendarDays className="size-4 shrink-0" aria-hidden />;
+  const tile = "flex size-9 shrink-0 items-center justify-center rounded-[0.65rem] [&_svg]:size-[1.1rem]";
+  if (kind === "recipe")
+    return (
+      <span className={`${tile} bg-area-ricette-50 text-area-ricette`}>
+        <BookOpen aria-hidden />
+      </span>
+    );
+  if (kind === "date")
+    return (
+      <span className={`${tile} bg-adm-100 text-adm-900`}>
+        <CalendarDays aria-hidden />
+      </span>
+    );
   if (kind === "menu")
-    return hasMenu ? <ClocheIcon className="size-4 shrink-0 text-area-menu" aria-hidden /> : <NotebookPen className="size-4 shrink-0" aria-hidden />;
+    return hasMenu ? (
+      <span className={`${tile} bg-area-menu-50 text-area-menu`}>
+        <ClocheIcon aria-hidden />
+      </span>
+    ) : (
+      <span className={`${tile} bg-adm-100 text-adm-900`}>
+        <NotebookPen aria-hidden />
+      </span>
+    );
   return null;
+}
+
+/** Riga sotto il titolo del gruppo: quanti ospiti (per menù), quanti voti, quando */
+function groupSummary(g: Group): string {
+  const n = g.reviews.length;
+  const votes = `${n} ${n === 1 ? "voto" : "voti"}`;
+  if (g.kind === "menu") {
+    const guests = new Set(g.reviews.map((r) => r.nickname)).size;
+    return `${guests} ${guests === 1 ? "ospite" : "ospiti"} · ${votes}`;
+  }
+  if (g.kind === "recipe") return `${votes} · ultimo ${dayLabel(g.reviews[0].createdAt)}`;
+  return votes;
 }
 
 /**
@@ -327,18 +368,18 @@ function GuestRows({
   const guests = new Map<string, AdminReview[]>();
   for (const r of reviews) guests.set(r.nickname, [...(guests.get(r.nickname) ?? []), r]);
   return (
-    <ul className="divide-y divide-blu-150 border-t border-blu-150">
+    <ul className="divide-y divide-adm-150 border-t border-blu-150 bg-adm-50">
       {[...guests.entries()].map(([name, rs]) => {
         const isOpen = open === name;
         const avg = avgOf(rs).toFixed(1).replace(".", ",");
         const comments = rs.filter((r) => r.comment?.trim()).length;
         return (
-          <li key={name} ref={name === focusGuest ? focusRef : undefined} className={name === focusGuest ? "bg-blu-50" : undefined}>
+          <li key={name} ref={name === focusGuest ? focusRef : undefined} className={name === focusGuest ? "bg-blu-100" : undefined}>
             <button
               type="button"
               onClick={() => setOpen(isOpen ? null : name)}
               aria-expanded={isOpen}
-              className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-blu-50"
+              className="flex min-h-12 w-full items-center gap-3 py-2 pr-3.5 pl-9 text-left hover:bg-adm-100"
             >
               <ChevronRight className={`size-4 shrink-0 text-grigio transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden />
               <span className="min-w-0 flex-1">
@@ -351,23 +392,23 @@ function GuestRows({
                   {comments > 0 && ` · ${comments} ${comments === 1 ? "commento" : "commenti"}`} · {dayLabel(rs[0].createdAt)}
                 </span>
               </span>
-              <span className="tabular flex h-8 min-w-11 shrink-0 items-center justify-center rounded-full bg-oro-50 px-2 font-bold text-giallo-ink" aria-label={`media ${avg}`}>
+              <span className="tabular flex h-7 min-w-10 shrink-0 items-center justify-center rounded-full bg-oro-50 px-2 text-(length:--fs-ctl) font-bold text-giallo-ink" aria-label={`media ${avg}`}>
                 {avg}
               </span>
             </button>
             {isOpen && (
-              <ul className="border-t border-blu-150 bg-adm-50 px-3 py-1">
+              <ul className="mr-3.5 mb-2.5 ml-16 divide-y divide-blu-150 rounded-[0.75rem] border border-blu-150 bg-white px-3">
                 {rs.map((r) => (
                   <li key={r.id} className="flex items-start gap-2.5 py-2">
                     {isNew(r.createdAt) && <span className="sr-only">nuovo</span>}
-                    <span className="tabular mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[0.8125rem] font-bold text-giallo-ink" aria-label={`voto ${r.rating}`}>
+                    <span className="tabular mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[0.75rem] font-bold text-giallo-ink" aria-label={`voto ${r.rating}`}>
                       {r.rating}
                     </span>
                     <span className="min-w-0 flex-1">
                       {r.recipe.quick ? (
-                        <span className="block font-semibold">{r.recipe.name}</span>
+                        <span className="block text-(length:--fs-ctl) font-medium">{r.recipe.name}</span>
                       ) : (
-                        <Link href={`/ricette/${r.recipe.id}`} className="block font-semibold hover:underline">
+                        <Link href={`/ricette/${r.recipe.id}`} className="block text-(length:--fs-ctl) font-medium hover:underline">
                           {r.recipe.name}
                         </Link>
                       )}
