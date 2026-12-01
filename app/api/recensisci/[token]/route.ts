@@ -59,6 +59,8 @@ export async function POST(
       select: { anonymousReviewCount: true },
     });
     nickname = `Ospite ${updated.anonymousReviewCount}`;
+  } else {
+    nickname = await uniqueNickname(menu.id, nickname);
   }
 
   await db.review.createMany({
@@ -73,4 +75,22 @@ export async function POST(
 
   revalidateRecipes();
   return ok({ created: toCreate.length, nickname }, 201);
+}
+
+/**
+ * Nome già usato da un altro invio sullo stesso menù → «Marco (2)», «Marco (3)»…
+ * L'admin raggruppa i voti per nome: senza questo due ospiti omonimi finirebbero in una riga sola.
+ * Confronto senza maiuscole e spazi ai lati.
+ */
+async function uniqueNickname(menuId: number, name: string): Promise<string> {
+  const rows = await db.review.findMany({
+    where: { menuId, nickname: { startsWith: name, mode: "insensitive" } },
+    select: { nickname: true },
+    distinct: ["nickname"],
+  });
+  const taken = new Set(rows.map((r) => r.nickname.trim().toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  let n = 2;
+  while (taken.has(`${name} (${n})`.toLowerCase())) n++;
+  return `${name} (${n})`;
 }
