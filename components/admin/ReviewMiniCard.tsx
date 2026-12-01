@@ -12,9 +12,9 @@ export interface AdminReview {
   rating: number;
   comment: string | null;
   createdAt: string;
-  recipe: { id: number; name: string; quick: boolean };
+  recipe: { id: number; name: string; quick: boolean; photo: string | null };
   /** Menù d'origine; null = nota personale admin (storico). */
-  menu: { id: number; name: string } | null;
+  menu: { id: number; name: string; date: string | null } | null;
 }
 
 function formatDate(iso: string) {

@@ -32,8 +32,8 @@ export default async function RecensioniPage({ searchParams }: { searchParams: P
       rating: true,
       comment: true,
       createdAt: true,
-      recipe: { select: { id: true, name: true, quick: true } },
-      menu: { select: { id: true, name: true } },
+      recipe: { select: { id: true, name: true, quick: true, photo: true } },
+      menu: { select: { id: true, name: true, date: true } },
     },
   });
 
@@ -44,7 +44,7 @@ export default async function RecensioniPage({ searchParams }: { searchParams: P
     comment: r.comment,
     createdAt: r.createdAt.toISOString(),
     recipe: r.recipe,
-    menu: r.menu,
+    menu: r.menu && { ...r.menu, date: r.menu.date?.toISOString() ?? null },
   }));
 
   const totalReviews = reviews.length;

@@ -2,15 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen, CalendarDays, CheckCheck, ChevronRight, NotebookPen, SearchX, Trash2 } from "lucide-react";
+import { CheckCheck, ChevronRight, MessageSquareText, NotebookPen, SearchX, Trash2 } from "lucide-react";
 import { Button, IconButton } from "@/components/ds/Button";
 import { useReviewsSeen } from "@/components/admin/HubNews";
+import { useLocalStore } from "@/lib/local-store";
+import { DateTicket } from "@/components/menu/DateTicket";
+import { An10Logo } from "@/components/brand/An10Logo";
+import Image from "next/image";
 import { EmptyState } from "@/components/ds/Feedback";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { SearchField } from "@/components/ds/Field";
 import { Segmented } from "@/components/ds/Controls";
 import { GuestRatingTag } from "@/components/ds/Tag";
-import { ClocheIcon } from "@/components/icons";
 import { ConfirmModal } from "@/components/ui/Modal";
 import { ReviewMiniCard, type AdminReview } from "@/components/admin/ReviewMiniCard";
 
@@ -28,6 +31,10 @@ function dayLabel(iso: string): string {
   return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
 }
 
+function shortDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short" }).replace(".", "");
+}
+
 function avgOf(reviews: AdminReview[]): number {
   return reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
 }
@@ -39,43 +46,63 @@ interface Group {
   /** Icona del tipo di gruppo. */
   kind: GroupBy;
   reviews: AdminReview[];
+  /** data della cena (menù) o del giorno (data); foto della ricetta */
+  date: string | null;
+  photo: string | null;
 }
 
 function buildGroups(reviews: AdminReview[], groupBy: GroupBy): Group[] {
   if (groupBy === "none") {
-    return reviews.length ? [{ key: "all", title: "", href: null, kind: "none", reviews }] : [];
+    return reviews.length ? [{ key: "all", title: "", href: null, kind: "none", reviews, date: null, photo: null }] : [];
   }
   const map = new Map<string, Group>();
   for (const r of reviews) {
     let key: string, title: string, href: string | null, kind: GroupBy;
+    let date: string | null = null,
+      photo: string | null = null;
     if (groupBy === "recipe") {
       key = `r${r.recipe.id}`;
       title = r.recipe.name;
       href = r.recipe.quick ? null : `/ricette/${r.recipe.id}`;
       kind = "recipe";
+      photo = r.recipe.photo;
     } else if (groupBy === "menu") {
       key = r.menu ? `m${r.menu.id}` : NO_MENU;
       title = r.menu ? r.menu.name : "Senza menù";
       href = r.menu ? `/menu/${r.menu.id}` : null;
       kind = "menu";
+      date = r.menu?.date ?? null;
     } else {
       key = dayKey(r.createdAt);
       title = dayLabel(r.createdAt);
       href = null;
       kind = "date";
+      date = r.createdAt;
     }
     let g = map.get(key);
     if (!g) {
-      g = { key, title, href, kind, reviews: [] };
+      g = { key, title, href, kind, reviews: [], date, photo };
       map.set(key, g);
     }
     g.reviews.push(r);
   }
+  // per data: il foglietto dice già il giorno, il titolo dice quali cene
+  if (groupBy === "date")
+    for (const g of map.values()) {
+      const menus = [...new Set(g.reviews.map((r) => r.menu?.name ?? "Senza menù"))];
+      g.title = menus.join(" · ");
+    }
   // Ordina i gruppi per recensione più recente (le review dentro sono già desc)
   return Array.from(map.values()).sort(
     (a, b) => new Date(b.reviews[0].createdAt).getTime() - new Date(a.reviews[0].createdAt).getTime()
   );
 }
+
+const GROUP_KEY = "ricettario:reviews-group-by";
+const parseGroupBy = (raw: string): GroupBy => {
+  const v: unknown = JSON.parse(raw);
+  return v === "menu" || v === "recipe" || v === "date" || v === "none" ? v : "menu";
+};
 
 const GROUP_LABELS: { key: GroupBy; label: string }[] = [
   { key: "menu", label: "Menù" },
@@ -98,7 +125,15 @@ export function ReviewsBrowser({
   const [recipeId, setRecipeId] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [dateFilter, setDateFilter] = useState<string | null>(null);
-  const [groupBy, setGroupBy] = useState<GroupBy>("menu");
+  // raggruppamento ricordato sul dispositivo; arrivando dall'hub su un ospite vale «Menù» finché
+  // non lo cambi tu in questa visita
+  const [savedGroupBy, saveGroupBy] = useLocalStore<GroupBy>(GROUP_KEY, "menu", parseGroupBy);
+  const [pickedNow, setPickedNow] = useState(false);
+  const groupBy: GroupBy = focus.menu && !pickedNow ? "menu" : savedGroupBy;
+  const setGroupBy = (g: GroupBy) => {
+    setPickedNow(true);
+    saveGroupBy(g);
+  };
   // gruppi: il primo (il più recente) parte aperto, gli altri chiusi; `toggled` = quelli cambiati a mano
   const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [confirmId, setConfirmId] = useState<number | null>(null);
@@ -251,32 +286,32 @@ export function ReviewsBrowser({
               // primo livello = ciò che si è scelto in «Raggruppa per»: quadratino del colore di area,
               // titolo grande e riga di riepilogo; ospiti e piatti scendono a cascata sotto
               <section key={g.key} className="overflow-hidden rounded-card border border-blu-150 bg-white">
-                <div className="flex min-h-15 items-center gap-3 py-2.5 pr-3.5 pl-2">
-                  <button
-                    type="button"
-                    onClick={() => toggle(`${groupBy}:${g.key}`)}
-                    aria-expanded={!isCollapsed}
-                    aria-label={`${isCollapsed ? "Apri" : "Chiudi"} ${g.title}`}
-                    className="flex h-11 shrink-0 items-center gap-1.5 rounded-[0.65rem] pl-1 text-grigio hover:bg-blu-50"
-                  >
-                    <ChevronRight className={`size-4 transition-transform ${isCollapsed ? "" : "rotate-90"}`} aria-hidden />
-                    <GroupIcon kind={g.kind} hasMenu={g.key !== NO_MENU} />
-                  </button>
+                {/* tutta la testata apre e chiude (il bottone si allarga con ::after); il link alla
+                    pagina del menù o della ricetta è un «Apri ›» piccolo sopra, nella riga di riepilogo */}
+                <div className="relative flex min-h-15 items-center gap-3 py-2.5 pr-3.5 pl-2.5 hover:bg-blu-50">
+                  <ChevronRight className={`size-4 shrink-0 text-grigio transition-transform ${isCollapsed ? "" : "rotate-90"}`} aria-hidden />
+                  <GroupBadge g={g} />
                   <span className="min-w-0 flex-1">
-                    {g.href ? (
-                      <Link href={g.href} className="line-clamp-2 text-(length:--fs-sec) leading-tight font-bold text-pretty hover:underline">
-                        {g.title}
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => toggle(`${groupBy}:${g.key}`)}
-                        className="line-clamp-2 w-full text-left text-(length:--fs-sec) leading-tight font-bold text-pretty"
-                      >
-                        {g.title}
-                      </button>
-                    )}
-                    <span className="mt-0.5 block text-(length:--fs-meta) text-grigio">{groupSummary(g)}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggle(`${groupBy}:${g.key}`)}
+                      aria-expanded={!isCollapsed}
+                      className="line-clamp-2 w-full text-left text-(length:--fs-sec) leading-tight font-bold text-pretty after:absolute after:inset-0 after:content-['']"
+                    >
+                      {g.title}
+                    </button>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-(length:--fs-meta) text-grigio">
+                      {groupSummary(g)}
+                      {g.href && (
+                        <Link
+                          href={g.href}
+                          className="relative z-10 -my-1 inline-flex items-center rounded-[0.4rem] px-1 py-1 font-semibold text-blu-700 hover:bg-blu-100"
+                        >
+                          {g.kind === "menu" ? "Apri il menù" : "Apri la ricetta"}
+                          <ChevronRight className="size-3.5" aria-hidden />
+                        </Link>
+                      )}
+                    </span>
                   </span>
                   <GuestRatingTag value={avgOf(g.reviews)} />
                 </div>
@@ -284,7 +319,7 @@ export function ReviewsBrowser({
                   (groupBy === "menu" ? (
                     <GuestRows reviews={g.reviews} onDelete={setConfirmId} isNew={isNew} focusGuest={g.key === focusKey ? focus.guest : null} />
                   ) : (
-                    <div className="border-t border-blu-150 bg-adm-50 p-2.5">{grid}</div>
+                    <VoteRows reviews={g.reviews} kind={g.kind} onDelete={setConfirmId} isNew={isNew} />
                   ))}
               </section>
             );
@@ -304,31 +339,36 @@ export function ReviewsBrowser({
   );
 }
 
-/** Icona del gruppo sul quadratino col colore di area (come le righe dell'hub, 13.2) */
-function GroupIcon({ kind, hasMenu }: { kind: GroupBy; hasMenu: boolean }) {
-  const tile = "flex size-9 shrink-0 items-center justify-center rounded-[0.65rem] [&_svg]:size-[1.1rem]";
-  if (kind === "recipe")
+/**
+ * Segno del gruppo che dice qualcosa (critica Impeccable, 1/12/2026: un'icona uguale su ogni riga
+ * era solo decorazione): menù = biglietto del calendario 8.12 con la data della cena, ricetta =
+ * piatto tondo con la foto (o il «10»), data = foglietto col giorno e il mese.
+ */
+function GroupBadge({ g }: { g: Group }) {
+  if (g.kind === "menu") {
+    if (g.key === NO_MENU)
+      return (
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-[0.65rem] bg-adm-100 text-adm-900">
+          <NotebookPen className="size-[1.1rem]" aria-hidden />
+        </span>
+      );
+    return <DateTicket date={g.date} className="w-10 shrink-0 text-[0.8125rem]" />;
+  }
+  if (g.kind === "recipe")
     return (
-      <span className={`${tile} bg-area-ricette-50 text-area-ricette`}>
-        <BookOpen aria-hidden />
+      <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-blu-100 text-blu-600 shadow-[0_2px_6px_-2px_oklch(25%_0.038_228/.35)]">
+        {g.photo ? <Image src={g.photo} alt="" fill sizes="40px" className="object-cover" /> : <An10Logo variant="simbolo" title="" className="size-5" />}
       </span>
     );
-  if (kind === "date")
+  if (g.kind === "date" && g.date) {
+    const d = new Date(g.date);
     return (
-      <span className={`${tile} bg-adm-100 text-adm-900`}>
-        <CalendarDays aria-hidden />
+      <span className="tabular flex w-10 shrink-0 flex-col items-center rounded-[0.65rem] bg-adm-100 py-1 leading-none text-adm-900">
+        <span className="text-[1.0625rem] font-extrabold">{d.getDate()}</span>
+        <span className="mt-0.5 text-[0.6875rem] font-semibold">{d.toLocaleDateString("it-IT", { month: "short" }).replace(".", "")}</span>
       </span>
     );
-  if (kind === "menu")
-    return hasMenu ? (
-      <span className={`${tile} bg-area-menu-50 text-area-menu`}>
-        <ClocheIcon aria-hidden />
-      </span>
-    ) : (
-      <span className={`${tile} bg-adm-100 text-adm-900`}>
-        <NotebookPen aria-hidden />
-      </span>
-    );
+  }
   return null;
 }
 
@@ -340,8 +380,8 @@ function groupSummary(g: Group): string {
     const guests = new Set(g.reviews.map((r) => r.nickname)).size;
     return `${guests} ${guests === 1 ? "ospite" : "ospiti"} · ${votes}`;
   }
-  if (g.kind === "recipe") return `${votes} · ultimo ${dayLabel(g.reviews[0].createdAt)}`;
-  return votes;
+  if (g.kind === "recipe") return `${votes} · ultimo ${shortDay(g.reviews[0].createdAt)}`;
+  return `${dayLabel(g.reviews[0].createdAt)} · ${votes}`;
 }
 
 /**
@@ -420,6 +460,75 @@ function GuestRows({
                   </li>
                 ))}
               </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Raggruppate per ricetta o per data: **un voto per riga**, stesso secondo livello degli ospiti
+ * (fondo `adm-50`, rientro, pallino piccolo). Toccata mostra commento ed «Elimina».
+ */
+function VoteRows({
+  reviews,
+  kind,
+  onDelete,
+  isNew,
+}: {
+  reviews: AdminReview[];
+  kind: GroupBy;
+  onDelete: (id: number) => void;
+  isNew: (iso: string) => boolean;
+}) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <ul className="divide-y divide-adm-150 border-t border-blu-150 bg-adm-50">
+      {reviews.map((r) => {
+        const isOpen = open === r.id;
+        const comment = r.comment?.trim() ?? "";
+        // per ricetta: da quale cena; per data: quale piatto
+        const context = kind === "recipe" ? (r.menu?.name ?? "Senza menù") : r.recipe.name;
+        return (
+          <li key={r.id}>
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : r.id)}
+              aria-expanded={isOpen}
+              className="flex min-h-12 w-full items-center gap-3 py-2 pr-3.5 pl-9 text-left hover:bg-adm-100"
+            >
+              <ChevronRight className={`size-4 shrink-0 text-grigio transition-transform ${isOpen ? "rotate-90" : ""}`} aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate font-semibold">{r.nickname}</span>
+                  {isNew(r.createdAt) && <span className="size-2 shrink-0 rounded-full bg-blu-600" aria-label="nuovo" />}
+                  {comment && <MessageSquareText className="size-3.5 shrink-0 text-grigio" aria-label="con commento" />}
+                </span>
+                <span className="block truncate text-(length:--fs-meta) text-grigio">
+                  {context}
+                  {kind === "recipe" && ` · ${shortDay(r.createdAt)}`}
+                </span>
+              </span>
+              <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-oro-50 text-(length:--fs-ctl) font-bold text-giallo-ink" aria-label={`voto ${r.rating}`}>
+                {r.rating}
+              </span>
+            </button>
+            {isOpen && (
+              <div className="mr-3.5 mb-2.5 ml-16 flex items-start gap-2.5 rounded-[0.75rem] border border-blu-150 bg-white px-3 py-2">
+                <p className="min-w-0 flex-1 text-(length:--fs-ctl) whitespace-pre-wrap">
+                  {comment ? `«${comment}»` : <span className="text-grigio">Nessun commento.</span>}
+                  {!r.recipe.quick && kind === "date" && (
+                    <Link href={`/ricette/${r.recipe.id}`} className="mt-1 block font-semibold text-blu-700 hover:underline">
+                      Apri la ricetta ›
+                    </Link>
+                  )}
+                </p>
+                <IconButton label={`Elimina il voto di ${r.nickname} su ${r.recipe.name}`} tone="danger" size="row" onClick={() => onDelete(r.id)}>
+                  <Trash2 />
+                </IconButton>
+              </div>
             )}
           </li>
         );
