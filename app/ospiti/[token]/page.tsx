@@ -4,7 +4,7 @@ import Link from "next/link";
 import { guestMenuByToken } from "@/lib/guest-menu";
 import { GuestMenuSheet } from "@/components/menu/GuestMenuSheet";
 import { serveLine } from "@/lib/menu-guest-card";
-import { THEME } from "@/components/menu/guest-themes";
+import { THEME, guestBackdrop } from "@/components/menu/guest-themes";
 
 /**
  * Pagina pubblica del menù «per gli ospiti» (Esporta → Link): il menù da mandare ad amici e parenti,
@@ -43,11 +43,12 @@ export default async function GuestMenuPage({ params }: Params) {
   const served = !menu.date || new Date(menu.date).getTime() <= Date.now() + 12 * 3600_000;
 
   return (
-    <div className="flex min-h-dvh justify-center sm:py-8" style={{ background: `color-mix(in oklch, ${t.bg} 70%, ${t.band})` }}>
+    <div className="flex min-h-dvh justify-center sm:py-8" style={{ background: guestBackdrop(sheet.theme) }}>
       <GuestMenuSheet
         menu={menu}
         sheet={sheet}
-        style={{ width: "100%", maxWidth: 440, alignSelf: "flex-start", boxShadow: "0 18px 50px rgb(0 0 0 / 0.18)" }}
+        animate
+        style={{ width: "100%", maxWidth: 440, alignSelf: "flex-start" }}
         cta={
           served ? (
             <Link

@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { Svg, G, Path, Circle, Ellipse, Line, Polygon, Rect } from "./guest-svg";
 import { PDF } from "@/components/recipe/pdf-colors";
 import { GUEST_THEME_INK, type GuestTheme } from "@/lib/menu-guest-card";
@@ -350,7 +349,7 @@ function CandyStripe({ x, y, w, h, a, b }: { x: number; y: number; w: number; h:
 }
 
 /** Sigillo di ceralacca con una stella, centro (x, y), raggio r */
-function WaxSeal({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
+export function WaxSeal({ x, y, r, color, dark = "#6d1718", light = "#c9534f" }: { x: number; y: number; r: number; color: string; dark?: string; light?: string }) {
   const bumps = 14;
   return (
     <G>
@@ -359,8 +358,8 @@ function WaxSeal({ x, y, r, color }: { x: number; y: number; r: number; color: s
         return <Circle key={i} cx={f(x + r * 0.86 * Math.cos(a))} cy={f(y + r * 0.86 * Math.sin(a))} r={f(r * 0.24)} fill={color} />;
       })}
       <Circle cx={x} cy={y} r={f(r * 0.9)} fill={color} />
-      <Circle cx={x} cy={y} r={f(r * 0.66)} fill="none" stroke="#6d1718" strokeWidth={f(r * 0.06)} />
-      <Polygon points={starPoints(x, y + r * 0.04, r * 0.42)} fill="#c9534f" />
+      <Circle cx={x} cy={y} r={f(r * 0.66)} fill="none" stroke={dark} strokeWidth={f(r * 0.06)} />
+      <Polygon points={starPoints(x, y + r * 0.04, r * 0.42)} fill={light} />
     </G>
   );
 }
@@ -515,58 +514,72 @@ export function Divider({ theme, k, color }: { theme: GuestTheme; k: number; col
 }
 
 /**
- * Decori del foglio **web** (`GuestMenuSheet`: pagina `/ospiti/[token]` e immagine PNG), rifatto il
- * 01/12/2026 come il PDF in piccolo. Pezzi a misura fissa ancorati agli angoli (`position:absolute`),
- * così reggono qualsiasi larghezza del foglio (360–440px) senza misurarla; il festone del compleanno
- * scala con la larghezza (viewBox + `width:100%`). La cornice a righe e i filetti li disegna il foglio.
+ * Busta del menù **web** (`GuestMenuSheet`: pagina `/ospiti/[token]` e immagine PNG), scelta il
+ * 01/12/2026 fra tre prove (busta, cartolina, cartoncino con copertina). Colori e pezzi per tema:
+ * bordo della busta (posta aerea per Natale, righe di festa per il compleanno, filo d'oro per
+ * l'evento), carta della busta e della lettera, ceralacca sulla giuntura.
  */
-export function WebSheetDecor({ theme }: { theme: GuestTheme }) {
-  const abs = (pos: CSSProperties): CSSProperties => ({ position: "absolute", ...pos });
+export const ENVELOPE: Record<GuestTheme, { border: string; pad: number; body: string; letter: string; rule: string; seal: string; sealDark: string; sealLight: string }> = {
+  natale: {
+    border: `repeating-linear-gradient(-45deg, ${CARD.red} 0 10px, ${CARD.paper} 10px 15px, ${CARD.green} 15px 25px, ${CARD.paper} 25px 30px)`,
+    pad: 8,
+    body: CARD.kraft,
+    letter: CARD.paper,
+    rule: "#cdb88f",
+    seal: CARD.red,
+    sealDark: "#6d1718",
+    sealLight: "#c9534f",
+  },
+  compleanno: {
+    border: `repeating-linear-gradient(-45deg, ${PARTY[0]} 0 10px, #fffaf2 10px 15px, ${PARTY[1]} 15px 25px, #fffaf2 25px 30px, ${PARTY[2]} 30px 40px, #fffaf2 40px 45px)`,
+    pad: 8,
+    body: "#fbe8c8",
+    letter: "#fffdf8",
+    rule: "#e3c99a",
+    seal: "#c8344d",
+    sealDark: "#7d1b2c",
+    sealLight: "#e8697d",
+  },
+  evento: {
+    border: `linear-gradient(${GOLD}, ${GOLD})`,
+    pad: 2,
+    body: "#f5f0e6",
+    letter: "#ffffff",
+    rule: "#dccfb5",
+    seal: GOLD,
+    sealDark: "#86683a",
+    sealLight: "#dcc493",
+  },
+};
+
+/** Fondo attorno a busta e lettera, anche della pagina del link (così non si vede lo stacco). Qui e non
+ * in `GuestMenuSheet` perché la pagina è un server component e non può chiamare funzioni di un modulo client */
+export const guestBackdrop = (theme: GuestTheme) => `color-mix(in oklch, ${THEME[theme].bg} 78%, ${THEME[theme].ink})`;
+
+/** Pezzo in alto a destra della busta: francobollo e timbro, palloncini, ramo d'alloro */
+export function EnvelopeStamp({ theme, bg }: { theme: GuestTheme; bg: string }) {
   if (theme === "natale")
     return (
-      <>
-        <Svg width={92} height={84} viewBox="0 0 92 84" style={abs({ top: 18, right: 16 })}>
-          <Postmark x={24} y={44} r={17} color={CARD.brown} />
-          <G transform="rotate(6 62 40)">
-            <Stamp x={40} y={8} w={44} h={54} bg={CARD.kraft} />
-          </G>
-        </Svg>
-        <Svg width={84} height={58} viewBox="0 0 84 58" style={abs({ bottom: 18, left: 18 })}>
-          <GeoTree x={24} y={54} h={42} color={CARD.green} star={CARD.red} />
-          <GeoTree x={50} y={54} h={28} color={CARD.green} />
-        </Svg>
-      </>
+      <Svg width={100} height={92} viewBox="0 0 100 92" style={{ position: "absolute", top: 12, right: 10 }}>
+        <G transform="rotate(6 70 42)">
+          <Stamp x={46} y={8} w={46} h={58} bg={bg} />
+        </G>
+        <G className="gs-postmark" style={{ transformOrigin: "30px 50px" }}>
+          <Postmark x={30} y={50} r={19} color={CARD.brown} />
+        </G>
+      </Svg>
     );
   if (theme === "compleanno")
     return (
-      <>
-        <Svg viewBox="0 0 400 56" style={abs({ top: 14, left: 14, right: 14, width: "calc(100% - 28px)", height: "auto" })}>
-          <Bunting x0={6} x1={394} y={4} sag={9} n={13} h={20} />
-        </Svg>
-        <Svg width={60} height={78} viewBox="0 0 60 78" style={abs({ bottom: 16, left: 14 })}>
-          <Balloon x={22} y={22} r={12} color={PARTY[0]} tx={30} ty={76} />
-          <Balloon x={40} y={30} r={10} color={PARTY[2]} tx={30} ty={76} />
-        </Svg>
-        <Svg width={60} height={78} viewBox="0 0 60 78" style={abs({ bottom: 16, right: 14 })}>
-          <Balloon x={38} y={22} r={12} color={PARTY[3]} tx={30} ty={76} />
-          <Balloon x={20} y={30} r={10} color={PARTY[1]} tx={30} ty={76} />
-        </Svg>
-      </>
+      <Svg width={84} height={96} viewBox="0 0 84 96" style={{ position: "absolute", top: 10, right: 12 }}>
+        <Balloon x={30} y={24} r={14} color={PARTY[0]} tx={46} ty={94} />
+        <Balloon x={58} y={30} r={12} color={PARTY[2]} tx={46} ty={94} />
+        <Balloon x={44} y={46} r={10} color={PARTY[1]} tx={46} ty={94} />
+      </Svg>
     );
   return (
-    <>
-      {[
-        { top: 14, left: 14, t: undefined },
-        { top: 14, right: 14, t: "translate(44,0) scale(-1,1)" },
-        { bottom: 14, left: 14, t: "translate(0,44) scale(1,-1)" },
-        { bottom: 14, right: 14, t: "translate(44,44) scale(-1,-1)" },
-      ].map(({ t, ...pos }, i) => (
-        <Svg key={i} width={44} height={44} viewBox="0 0 44 44" style={abs(pos)}>
-          <G transform={t}>
-            <Corner len={40} color={GOLD} />
-          </G>
-        </Svg>
-      ))}
-    </>
+    <Svg width={84} height={64} viewBox="0 0 110 70" style={{ position: "absolute", top: 18, right: 16 }}>
+      <Laurel x={55} y={62} s={1} />
+    </Svg>
   );
 }
