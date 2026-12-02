@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { ChefHat, EyeOff, LockKeyhole, Star } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CuttingBoardIcon, LadleIcon, RisingDoughIcon, StoveIcon } from "@/components/icons";
 
 /**
@@ -137,20 +137,29 @@ export function AdminTag() {
 /**
  * 6.14 · **voto di un ospite** in un pallino (un voto solo; per le medie c'è `GuestRatingTag`).
  * La misura la dà il chiamante (`className`: `size-*` e `text-*`). Il **10** ha un trattamento a
- * parte (02/12/2026, ripreso dalla versione prima del restyle dove la card del 10 brillava): oro
- * pieno col numero bianco, una stellina sul bordo e un riflesso che passa **una volta** quando
+ * parte (02/12/2026, ripreso dalla versione prima del restyle dove la card del 10 brillava): una
+ * **medaglia d'oro** (sfumatura da oro chiaro a oro, bordo più scuro, luce in alto, numero scuro;
+ * la prima versione oro scuro col numero bianco sembrava bronzo), una stellina sul bordo e un riflesso che passa **una volta** quando
  * compare (`.vote-ten` in `globals.css`, niente con «riduci movimento»). Prima del restyle ogni voto
  * aveva un colore suo, dal rosso al verde: non si riprende, i colori qui hanno un significato solo.
  */
+/** medaglia del 10: sfumatura da oro chiaro a oro, bordo più scuro, luce in alto (oklch scritti qui) */
+const MEDAL: CSSProperties = {
+  color: "oklch(33% 0.07 70)",
+  background: "radial-gradient(circle at 32% 28%, oklch(94% 0.11 96), oklch(83% 0.16 87) 55%, oklch(66% 0.14 78))",
+  boxShadow: "inset 0 0 0 1.5px oklch(62% 0.13 78), inset 0 1.5px 0 2px rgb(255 255 255 / 0.45), 0 1px 3px oklch(40% 0.08 75 / 0.35)",
+};
+
 export function VoteDot({ rating, className }: { rating: number; className?: string }) {
   const ten = rating >= 10;
   return (
     <span
       className={clsx(
         "tabular relative flex shrink-0 items-center justify-center rounded-full font-bold",
-        ten ? "vote-ten bg-oro-700 text-white" : "bg-oro-50 text-giallo-ink",
+        ten ? "vote-ten" : "bg-oro-50 text-giallo-ink",
         className
       )}
+      style={ten ? MEDAL : undefined}
       aria-label={ten ? "Voto 10 su 10, il massimo" : `Voto ${rating} su 10`}
     >
       {rating}
