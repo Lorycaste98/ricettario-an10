@@ -10,8 +10,8 @@ import { guestSerif, guestTypewriter } from "./guest-fonts";
  * Menù «per gli ospiti» **sul web**: la pagina pubblica `/ospiti/[token]` (il link da mandare,
  * sempre aggiornato) e l'immagine PNG (`html-to-image` in `MenuPdfButton`), **un solo componente**
  * (`GuestMenuImage`) e una sola scena: la **busta aperta** del tema in basso (logo grande, timbro
- * postale con la data in breve, francobollo/palloncini) e sopra la **lettera** col menù, appena
- * inclinata (ceralacca, logo, nome, data con l'ora, portate).
+ * postale con la data in breve, francobollo/palloncini) e sopra la **lettera** col menù, dritta
+ * (ceralacca, logo, nome, data con l'ora, portate).
  *
  * Storia (01–02/12/2026): «PDF in piccolo» → busta chiusa con la lettera che scorreva fuori (solo
  * il link) → scelta fra tre prove (busta, cartolina, cartoncino) → da ferma la busta che si apre non
@@ -48,7 +48,6 @@ export interface GuestMenuInfo {
 const POCKET = 132;
 const TUCK = 70;
 const BOTTOM = 18;
-const TILT = "rotate(-1.6deg)";
 const EASE = "cubic-bezier(.22,1,.36,1)";
 
 /** Rete di sicurezza: se il JavaScript non parte, la scena compare comunque dopo 2,5 s */
@@ -105,7 +104,7 @@ export function GuestMenuImage({
     const ty = start + POCKET - 12 - (letter.offsetTop + (2 * L) / 3);
     const o = { fill: "both" as const, easing: EASE };
     const anims = [
-      letter.animate([{ transform: `translateY(${ty}px) ${TILT}` }, { transform: TILT }], { ...o, duration: 560, delay: 150 }),
+      letter.animate([{ transform: `translateY(${ty}px)` }, { transform: "none" }], { ...o, duration: 560, delay: 150 }),
       pocket.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { ...o, duration: 640, delay: 700 }),
       mouth.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { ...o, duration: 640, delay: 700 }),
       bottom.animate([{ transform: "translateZ(1px) rotateX(180deg)" }, { transform: "rotateX(0deg)" }], { ...o, duration: 470, delay: 720 }),
@@ -258,7 +257,7 @@ export function GuestMenuImage({
       />
 
       {/* lettera: il foglio vero; durante l'animazione al suo posto i tre pannelli che si spiegano */}
-      <div ref={letterRef} style={{ position: "relative", zIndex: 1, margin: "0 36px", transform: TILT, transformOrigin: "50% 100%" }}>
+      <div ref={letterRef} style={{ position: "relative", zIndex: 1, margin: "0 36px" }}>
         {paper({ boxShadow: phase === "done" ? "0 4px 16px rgb(40 30 20 / 0.2)" : undefined, visibility: phase === "done" ? "visible" : "hidden" })}
         {phase !== "done" && (
           <div aria-hidden style={{ position: "absolute", inset: 0, perspective: 1400, transformStyle: "preserve-3d", pointerEvents: "none" }}>
