@@ -1,6 +1,6 @@
 # Restyle · piano d'azione e TODO
 
-> Branch: `feat/restyle-frontend` · aggiornato al 01/12/2026 · **cosa manca: sezione «Cosa manca» in fondo, prima del rilascio**
+> Branch: `feat/restyle-frontend` · aggiornato al 02/12/2026 · **cosa manca: sezione «Cosa manca» in fondo, prima del rilascio**
 > Riferimenti: `DESIGN.md` (decisioni D1–D8), `PRODUCT.md`, tavola `docs/design/elementi-*.png` (codici elemento), prototipi `docs/design/ricetta.html` e `docs/design/schermate/`, token `docs/design/tokens.css`, logo `docs/design/loghi/kit/GUIDA.md`.
 > Prima di toccare l'interfaccia: skill `ricettario-design`.
 
@@ -256,7 +256,9 @@ Dopo l'ultimo giro del proprietario sui dispositivi. Le voci aperte sopra rimand
 ### Da fare davvero
 - [ ] **Ultimo giro del proprietario** su iPhone, iPad (verticale e orizzontale), PC; i punti trovati si scrivono qui sotto.
 - [ ] **App installata** («Aggiungi alla schermata Home») su iPhone e iPad: icona e nome, schermo intero, barra di stato bianca sulla fascia blu (anche in Gestione), iPhone in orizzontale senza contenuto sotto il notch. Android/PC se capita.
-- [ ] **Menù «Per gli ospiti» da admin**: la finestra vera su un menù, «Invia» su iPhone/iPad, il foglio telefono con la foto del menù.
+- [x] **Menù «Per gli ospiti» da admin** (provato dal proprietario il 02/12/2026): immagine e link rifatti come **busta aperta** (`GuestMenuImage`, il link la fa vedere aprirsi), link corti `/o/[code]` e `/v/[code]`, piatti senza portata in fondo con avviso.
+- [ ] **Anteprima del link su WhatsApp** (biglietto con nome e data, niente piatti): sull'anteprima del branch la protezione di Vercel la blocca, si vede solo **in produzione** dopo il rilascio.
+- [ ] **Foglio che si spiega su iPhone vero** (pagina `/ospiti/…` e `/o/…`): l'effetto 3D di Safari è il punto delicato; con «Riduci movimento» deve comparire subito la scena finale.
 - [ ] **Ricette e menù veri da admin**: occhio e «⋯» nella testata, «Esporta in PDF», «Elimina» dal menù.
 - [ ] **Foto in Recensioni** (raggruppate per Ricetta): da guardare sull'anteprima, in locale Cloudinary non è raggiungibile.
 - [ ] **Animazione della barra**: il riquadro arancio non deve più arrivare dal basso (hub → scorri → link al menù). Corretto il 30/11, non verificabile a occhio qui.
@@ -276,6 +278,7 @@ Dopo l'ultimo giro del proprietario sui dispositivi. Le voci aperte sopra rimand
 ## Fase 10 · Rilascio
 **Si fa solo dopo l'approvazione della fase 9.**
 - [ ] Ultimo controllo: `npm run build`, `tsc` e lint puliti; nessuna pagina di prova temporanea rimasta.
+- [x] **RLS su tutte le tabelle** di Supabase (02/12/2026): `AdminPreference`, `MenuGuestCard`, `SiteSetting` erano «Unrestricted» (le migrazioni Prisma non attivano RLS), sistemate a mano. Migrazione `Menu.shortCode` applicata a mano il 01/12/2026. Ogni tabella nuova: `enable row level security` subito dopo la migrazione.
 - [x] **Migrazioni del database applicate prima del merge** (il codice del restyle le usa: `AdminPreference` per le preferenze dell'account, `SiteSetting` per le informazioni sulle card, `MenuGuestCard` per il PDF ospiti del menù). Controllo: `migrate status` deve dire «Database schema is up to date». Da qui la connessione diretta di Supabase non è raggiungibile: si passa dal pooler in modalità sessione (stesso host e credenziali di `DATABASE_URL`, porta 5432 invece di 6543), lanciato dal proprietario: `SESSION_URL=$(grep -E '^DATABASE_URL=' .env | head -1 | sed -E 's/^DATABASE_URL="?//; s/"$//; s/:6543\//:5432\//') && DATABASE_URL="$SESSION_URL" npx prisma migrate deploy` (poi `migrate status` con lo stesso indirizzo). Sono solo tabelle nuove: applicarle prima non tocca la produzione. **Applicate il 24/11/2026** (23 migrazioni, schema allineato): ricontrollare solo se se ne aggiungono altre.
 - [ ] Eliminare `app/prova-elementi/` (pagina di prova dei componenti).
 - [ ] Unione di `feat/restyle-frontend` in `main` e pubblicazione in produzione.
