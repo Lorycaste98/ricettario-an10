@@ -28,13 +28,28 @@ import { MenuAdminBar } from "./MenuAdminBar";
 
 type Params = { params: Promise<{ id: string }> };
 
+/**
+ * Titolo e anteprima del link (02/12/2026): per i menù pronti nome + «sabato 26 dicembre · ore 20:00
+ * · 10 piatti» (immagine in `opengraph-image.tsx`); non pronti: solo il titolo e `noindex`.
+ */
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const menu = await db.menu.findUnique({
-    where: { id: Number(id) },
-    select: { name: true },
+    where: { id: Number(id) || 0 },
+    select: { name: true, published: true, date: true, servingTime: true, _count: { select: { recipes: true } } },
   });
-  return { title: menu ? `${menu.name} — Ricettario` : "Menù — Ricettario" };
+  if (!menu) return { title: "Menù — Ricettario" };
+  const title = `${menu.name} — Ricettario`;
+  if (!menu.published) return { title, robots: { index: false, follow: false } };
+  const day = menu.date ? new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long" }).format(menu.date) : "";
+  const n = menu._count.recipes;
+  const description = [day, menu.servingTime && `ore ${menu.servingTime}`, `${n} ${n === 1 ? "piatto" : "piatti"}`].filter(Boolean).join(" · ");
+  return {
+    title,
+    description,
+    openGraph: { title: menu.name, description, type: "article" },
+    twitter: { card: "summary_large_image", title: menu.name, description },
+  };
 }
 
 export default async function MenuDetailPage({ params }: Params) {

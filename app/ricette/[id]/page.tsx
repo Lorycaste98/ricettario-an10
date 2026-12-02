@@ -18,10 +18,30 @@ import { HeaderCategories } from "@/components/recipe/CardCategory";
 import type { StepIngredientLink } from "@/lib/step-ingredients";
 import type { Metadata } from "next";
 
+/**
+ * Titolo e anteprima del link (02/12/2026): per le ricette pronte nome + «Pronta in … · 4 persone»
+ * (l'immagine è `opengraph-image.tsx` accanto); non pronte o veloci: solo il titolo, niente
+ * anteprima con i dati e `noindex`.
+ */
 export async function generateMetadata({ params }: PageProps<"/ricette/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const recipe = await db.recipe.findUnique({ where: { id: Number(id) }, select: { name: true } });
-  return { title: recipe ? `${recipe.name} — Ricettario` : "Ricetta non trovata" };
+  const recipe = await db.recipe.findUnique({
+    where: { id: Number(id) || 0 },
+    select: { name: true, published: true, quick: true, prep: true, cook: true, servings: true, servingsUnit: true },
+  });
+  if (!recipe) return { title: "Ricetta non trovata" };
+  const title = `${recipe.name} — Ricettario`;
+  if (!recipe.published || recipe.quick) return { title, robots: { index: false, follow: false } };
+  const time = formatMinutes((recipe.prep ?? 0) + (recipe.cook ?? 0));
+  const description =
+    [time && `Pronta in ${time}`, recipe.servings ? formatServings(recipe.servings, recipe.servingsUnit) : ""].filter(Boolean).join(" · ") ||
+    "Una ricetta del Ricettario AN10";
+  return {
+    title,
+    description,
+    openGraph: { title: recipe.name, description, type: "article" },
+    twitter: { card: "summary_large_image", title: recipe.name, description },
+  };
 }
 
 export default async function RecipePage({ params }: PageProps<"/ricette/[id]">) {
