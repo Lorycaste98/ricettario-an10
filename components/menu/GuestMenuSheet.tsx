@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { serveLine, type GuestSheet } from "@/lib/menu-guest-card";
 import { An10Logo } from "@/components/brand/An10Logo";
-import { Divider, ENVELOPE, EnvelopeStamp, THEME, TopOrnament, WaxSeal, guestBackdrop } from "./guest-themes";
+import { Divider, ENVELOPE, EnvelopeStamp, THEME, TopOrnament, WaxSeal, guestBackdrop, postmarkDate } from "./guest-themes";
 import { Svg } from "./guest-svg";
 import { guestSerif, guestTypewriter } from "./guest-fonts";
 
@@ -297,13 +297,10 @@ export function GuestMenuImage({ menu, sheet, ref }: { menu: GuestMenuInfo; shee
       {/* tasca della busta, davanti: copre il fondo della lettera */}
       <div style={{ position: "relative", zIndex: 2, margin: `-${TUCK}px 12px 0`, padding: e.pad, background: e.border, boxShadow: "0 -3px 10px rgb(40 30 20 / 0.18)" }}>
         <div style={{ position: "relative", height: POCKET - e.pad * 2, background: e.body }}>
-          <div style={{ position: "absolute", left: 22, top: 20, right: 116 }}>
-            <span style={{ color: t.title, display: "block" }}>
-              <An10Logo variant="orizzontale" title="AN10" className="h-6 w-auto" />
-            </span>
-            {when && <p style={{ fontStyle: "italic", fontSize: 15, lineHeight: 1.3, margin: "12px 0 0", textWrap: "balance" }}>{when}</p>}
-          </div>
-          <EnvelopeStamp theme={sheet.theme} bg={e.body} />
+          <span style={{ position: "absolute", left: 24, top: "50%", transform: "translateY(-50%)", color: t.title }}>
+            <An10Logo variant="orizzontale" title="AN10" className="h-7 w-auto" />
+          </span>
+          <EnvelopeStamp theme={sheet.theme} bg={e.body} date={postmarkDate(menu.date)} />
         </div>
       </div>
     </div>

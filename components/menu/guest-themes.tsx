@@ -556,8 +556,67 @@ export const ENVELOPE: Record<GuestTheme, { border: string; pad: number; body: s
  * in `GuestMenuSheet` perché la pagina è un server component e non può chiamare funzioni di un modulo client */
 export const guestBackdrop = (theme: GuestTheme) => `color-mix(in oklch, ${THEME[theme].bg} 78%, ${THEME[theme].ink})`;
 
-/** Pezzo in alto a destra della busta: francobollo e timbro, palloncini, ramo d'alloro */
-export function EnvelopeStamp({ theme, bg }: { theme: GuestTheme; bg: string }) {
+/**
+ * Timbro postale **con la data** (solo web: `<text>` non c'è fra le forme di react-pdf). Data dritta
+ * e in maiuscolo dentro il cerchio, non lungo il bordo: a 400px il testo curvo sarebbe illeggibile.
+ */
+function DatedPostmark({ x, y, r, color, date }: { x: number; y: number; r: number; color: string; date: [string, string] }) {
+  return (
+    <g opacity={0.72}>
+      <circle cx={x} cy={y} r={r} fill="none" stroke={color} strokeWidth={1.1} />
+      <circle cx={x} cy={y} r={r * 0.8} fill="none" stroke={color} strokeWidth={0.5} />
+      {[-7, 0, 7].map((dy) => (
+        <path key={dy} d={`M${f(x + r + 2)},${f(y + dy)} q6,-4 12,0 t12,0 t12,0`} stroke={color} strokeWidth={0.9} fill="none" />
+      ))}
+      <text
+        x={x}
+        y={y - 1}
+        textAnchor="middle"
+        fill={color}
+        style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif', fontWeight: 700, fontSize: r * 0.36, letterSpacing: "0.04em" }}
+      >
+        {date[0]}
+      </text>
+      <text
+        x={x}
+        y={y + r * 0.4}
+        textAnchor="middle"
+        fill={color}
+        style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif', fontWeight: 600, fontSize: r * 0.3, letterSpacing: "0.08em" }}
+      >
+        {date[1]}
+      </text>
+    </g>
+  );
+}
+
+/**
+ * Pezzo in alto a destra della busta: francobollo e timbro, palloncini, ramo d'alloro. Con `date`
+ * (immagine, 02/12/2026) il timbro porta la data in breve («26 DIC» / «2026») ed è presente in
+ * tutti i temi (evento: solo il timbro, color oro scuro): la data piena resta sulla lettera, sulla busta compare solo come timbro.
+ */
+export function EnvelopeStamp({ theme, bg, date }: { theme: GuestTheme; bg: string; date?: [string, string] | null }) {
+  const ink = THEME[theme].ink;
+  if (date) {
+    const W = 156;
+    return (
+      <svg aria-hidden width={W} height={96} viewBox={`0 0 ${W} 96`} style={{ position: "absolute", top: 10, right: 8, display: "block" }}>
+        {theme === "natale" && (
+          <G transform="rotate(6 124 44)">
+            <Stamp x={100} y={12} w={46} h={58} bg={bg} />
+          </G>
+        )}
+        {theme === "compleanno" && (
+          <G transform="translate(70,0)">
+            <Balloon x={30} y={24} r={14} color={PARTY[0]} tx={46} ty={94} />
+            <Balloon x={58} y={30} r={12} color={PARTY[2]} tx={46} ty={94} />
+            <Balloon x={44} y={46} r={10} color={PARTY[1]} tx={46} ty={94} />
+          </G>
+        )}
+        <DatedPostmark x={theme === "evento" ? 80 : 42} y={48} r={33} color={theme === "evento" ? "#86683a" : ink} date={date} />
+      </svg>
+    );
+  }
   if (theme === "natale")
     return (
       <Svg width={100} height={92} viewBox="0 0 100 92" style={{ position: "absolute", top: 12, right: 10 }}>
@@ -582,5 +641,14 @@ export function EnvelopeStamp({ theme, bg }: { theme: GuestTheme; bg: string }) 
       <Laurel x={55} y={62} s={1} />
     </Svg>
   );
+}
+
+/** Data in breve per il timbro della busta: «26 DIC» / «2026» (fuso Europe/Rome) */
+export function postmarkDate(iso: string | null): [string, string] | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", ...o }).format(d);
+  return [`${part({ day: "numeric" })} ${part({ month: "short" }).replace(".", "").toUpperCase()}`, part({ year: "numeric" })];
 }
 
