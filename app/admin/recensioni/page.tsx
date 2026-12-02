@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ds/Feedback";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { ReviewsBrowser } from "@/components/admin/ReviewsBrowser";
-import type { AdminReview } from "@/components/admin/ReviewMiniCard";
+import type { AdminReview } from "@/components/admin/ReviewsBrowser";
 
 export const metadata: Metadata = { title: "Recensioni — Ricettario" };
 

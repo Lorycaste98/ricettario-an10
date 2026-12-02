@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useLocalStore } from "@/lib/local-store";
 import type { HubNewsItem } from "@/lib/admin-hub";
 import { HubCaption } from "@/components/admin/HubCaption";
+import { VoteDot } from "@/components/ds/Tag";
 
 /**
  * «Ultimi voti» dell'hub `/admin` (30/11/2026, parere Impeccable: prima era «Novità» con voti e
@@ -83,12 +84,7 @@ export function HubNews({ items, reviewDates }: { items: HubNewsItem[]; reviewDa
                 href={guestHref(n.menuId, n.who)}
                 className="flex items-start gap-3 px-3.5 py-2.5 transition-colors first:rounded-t-card last:rounded-b-card hover:bg-blu-50"
               >
-                <span
-                  className="tabular flex size-9 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[0.9375rem] font-extrabold text-giallo-ink"
-                  aria-label={`voto ${n.rating}`}
-                >
-                  {n.rating}
-                </span>
+                <VoteDot rating={n.rating} className="size-9 text-[0.9375rem] font-extrabold" />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-pretty">{n.recipe}</span>
                   <span className="block text-(length:--fs-meta) text-grigio">

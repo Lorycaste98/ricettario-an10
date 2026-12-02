@@ -10,6 +10,7 @@ import { Chip, RatingInput } from "@/components/ds/Controls";
 import { Modal } from "@/components/ui/Modal";
 import { ClocheIcon, PlateIcon } from "@/components/icons";
 import { clearLocalStore, useLocalStore } from "@/lib/local-store";
+import { VoteDot } from "@/components/ds/Tag";
 
 /**
  * Form pubblico «vota le ricette del menù» (`/recensisci/[token]`), **versione 2** del 30/11/2026
@@ -197,7 +198,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
           {done.votes.map((v) => (
             <li key={v.name} className="flex items-center gap-3 border-b border-blu-150 py-2 text-[0.9375rem]">
               <span className="min-w-0 flex-1">{v.name}</span>
-              <span className="tabular flex size-8 items-center justify-center rounded-full bg-oro-50 text-(length:--fs-ctl) font-extrabold text-giallo-ink">{v.rating}</span>
+              <VoteDot rating={v.rating} className="size-8 text-(length:--fs-ctl) font-extrabold" />
             </li>
           ))}
           {done.skipped.map((n) => (
@@ -246,12 +247,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
             </span>
           </h3>
           {!entry.skipped && (
-            <span
-              className="tabular flex size-9 shrink-0 items-center justify-center rounded-full bg-oro-50 text-[1rem] font-extrabold text-giallo-ink"
-              aria-label={`voto ${entry.rating}`}
-            >
-              {entry.rating}
-            </span>
+            <VoteDot rating={entry.rating} className="size-9 text-[1rem] font-extrabold" />
           )}
           <Button
             variant="ghost"

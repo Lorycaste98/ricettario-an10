@@ -133,3 +133,31 @@ export function AdminTag() {
     </Tag>
   );
 }
+
+/**
+ * 6.14 · **voto di un ospite** in un pallino (un voto solo; per le medie c'è `GuestRatingTag`).
+ * La misura la dà il chiamante (`className`: `size-*` e `text-*`). Il **10** ha un trattamento a
+ * parte (02/12/2026, ripreso dalla versione prima del restyle dove la card del 10 brillava): oro
+ * pieno col numero bianco, una stellina sul bordo e un riflesso che passa **una volta** quando
+ * compare (`.vote-ten` in `globals.css`, niente con «riduci movimento»). Prima del restyle ogni voto
+ * aveva un colore suo, dal rosso al verde: non si riprende, i colori qui hanno un significato solo.
+ */
+export function VoteDot({ rating, className }: { rating: number; className?: string }) {
+  const ten = rating >= 10;
+  return (
+    <span
+      className={clsx(
+        "tabular relative flex shrink-0 items-center justify-center rounded-full font-bold",
+        ten ? "vote-ten bg-oro-700 text-white" : "bg-oro-50 text-giallo-ink",
+        className
+      )}
+      aria-label={ten ? "Voto 10 su 10, il massimo" : `Voto ${rating} su 10`}
+    >
+      {rating}
+      {ten && (
+        <Star aria-hidden className="absolute -top-[0.3em] -right-[0.3em] size-[0.95em] fill-oro-500 stroke-white stroke-[2.5]" />
+      )}
+    </span>
+  );
+}
+

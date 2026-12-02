@@ -138,6 +138,7 @@ export function ConfirmModal({
   message,
   confirmLabel = "Elimina",
   loading = false,
+  error,
 }: {
   open: boolean;
   onClose: () => void;
@@ -146,14 +147,21 @@ export function ConfirmModal({
   message: string;
   confirmLabel?: string;
   loading?: boolean;
+  /** azione non riuscita: la finestra resta aperta con l'errore e il bottone diventa «Riprova» */
+  error?: string | null;
 }) {
   return (
     <Modal open={open} onClose={onClose} title={title} size="sm">
       {/* 10.1 · finestra di conferma */}
       <p className="text-grigio">{message}</p>
+      {error && (
+        <p role="alert" className="mt-3 rounded-[0.75rem] border border-rosa-200 bg-rosa-50 px-3 py-2 text-[0.875rem] font-semibold text-rosa">
+          {error}
+        </p>
+      )}
       <div className="mt-5 flex justify-end gap-2.5">
         <Button variant="secondary" onClick={onClose} disabled={loading}>Annulla</Button>
-        <Button variant="dangerSolid" onClick={onConfirm} loading={loading}>{confirmLabel}</Button>
+        <Button variant="dangerSolid" onClick={onConfirm} loading={loading}>{error ? "Riprova" : confirmLabel}</Button>
       </div>
     </Modal>
   );

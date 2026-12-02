@@ -6,21 +6,15 @@ import { Trash2, MessageSquareText } from "lucide-react";
 import { IconButton } from "@/components/ds/Button";
 import { ClocheIcon } from "@/components/icons";
 import { Modal } from "@/components/ui/Modal";
+import { VoteDot } from "@/components/ds/Tag";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Voto ospite: pallino oro (6.2), come nelle recensioni di Gestione (`ReviewMiniCard`) */
+/** Voto ospite: pallino 6.14 (`VoteDot`, il 10 ha l'oro pieno), come nelle recensioni di Gestione */
 function RatingDot({ rating, size = "md" }: { rating: number; size?: "md" | "lg" }) {
-  return (
-    <span
-      className={`tabular flex shrink-0 items-center justify-center rounded-full bg-oro-50 font-bold text-giallo-ink ${size === "lg" ? "size-11 text-[1.125rem]" : "size-9"}`}
-      aria-label={`Voto ${rating} su 10`}
-    >
-      {rating}
-    </span>
-  );
+  return <VoteDot rating={rating} className={size === "lg" ? "size-11 text-[1.125rem]" : "size-9"} />;
 }
 
 const chipCls =
