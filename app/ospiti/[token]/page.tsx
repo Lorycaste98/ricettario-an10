@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { guestMenuByToken } from "@/lib/guest-menu";
-import { GuestMenuSheet } from "@/components/menu/GuestMenuSheet";
+import { GuestMenuImage } from "@/components/menu/GuestMenuSheet";
 import { serveLine } from "@/lib/menu-guest-card";
 import { THEME, guestBackdrop } from "@/components/menu/guest-themes";
 
@@ -44,7 +44,7 @@ export default async function GuestMenuPage({ params }: Params) {
 
   return (
     <div className="flex min-h-dvh justify-center sm:py-8" style={{ background: guestBackdrop(sheet.theme) }}>
-      <GuestMenuSheet
+      <GuestMenuImage
         menu={menu}
         sheet={sheet}
         animate

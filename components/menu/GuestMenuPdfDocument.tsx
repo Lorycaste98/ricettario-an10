@@ -11,7 +11,7 @@ import { Divider, SheetDecor, THEME, TopOrnament } from "./guest-themes";
  *
  * Il **tema** (`GuestSheet.theme`: Natale in cinque stili, Compleanno, Evento) sceglie colori, fondo e decori
  * (`guest-themes.tsx`, forme date da `PDF_SHAPES`). Solo **A4** (27/11/2026: A5 e Telefono tolti;
- * per il telefono ci sono immagine e link, `GuestMenuSheet`): cartoncino da stampare, tutto
+ * per il telefono ci sono immagine e link, `GuestMenuImage`): cartoncino da stampare, tutto
  * centrato dentro una doppia cornice, decori lungo i bordi; in cima l'ornamento del tema e il logo
  * AN10 nel colore del titolo (una volta sola, niente piede); nomi dei piatti in Times (il carattere
  * «da carta del ristorante» che react-pdf ha già). Le misure si stringono se i piatti sono tanti.

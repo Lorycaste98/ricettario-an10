@@ -349,7 +349,7 @@ function CandyStripe({ x, y, w, h, a, b }: { x: number; y: number; w: number; h:
 }
 
 /** Sigillo di ceralacca con una stella, centro (x, y), raggio r */
-export function WaxSeal({ x, y, r, color, dark = "#6d1718", light = "#c9534f" }: { x: number; y: number; r: number; color: string; dark?: string; light?: string }) {
+function WaxSeal({ x, y, r, color, dark = "#6d1718", light = "#c9534f" }: { x: number; y: number; r: number; color: string; dark?: string; light?: string }) {
   const bumps = 14;
   return (
     <G>
@@ -514,21 +514,17 @@ export function Divider({ theme, k, color }: { theme: GuestTheme; k: number; col
 }
 
 /**
- * Busta del menù **web** (`GuestMenuSheet`: pagina `/ospiti/[token]` e immagine PNG), scelta il
- * 01/12/2026 fra tre prove (busta, cartolina, cartoncino con copertina). Colori e pezzi per tema:
- * bordo della busta (posta aerea per Natale, righe di festa per il compleanno, filo d'oro per
- * l'evento), carta della busta e della lettera, ceralacca sulla giuntura.
+ * Busta del menù **web** (`GuestMenuImage` in `GuestMenuSheet.tsx`: pagina `/ospiti/[token]` e
+ * immagine PNG, 01–02/12/2026): bordo della busta (posta aerea per Natale, righe di festa per il
+ * compleanno, filo d'oro per l'evento), carta della busta e della lettera, filetti.
  */
-export const ENVELOPE: Record<GuestTheme, { border: string; pad: number; body: string; letter: string; rule: string; seal: string; sealDark: string; sealLight: string }> = {
+export const ENVELOPE: Record<GuestTheme, { border: string; pad: number; body: string; letter: string; rule: string}> = {
   natale: {
     border: `repeating-linear-gradient(-45deg, ${CARD.red} 0 10px, ${CARD.paper} 10px 15px, ${CARD.green} 15px 25px, ${CARD.paper} 25px 30px)`,
     pad: 8,
     body: CARD.kraft,
     letter: CARD.paper,
     rule: "#cdb88f",
-    seal: CARD.red,
-    sealDark: "#6d1718",
-    sealLight: "#c9534f",
   },
   compleanno: {
     border: `repeating-linear-gradient(-45deg, ${PARTY[0]} 0 10px, #fffaf2 10px 15px, ${PARTY[1]} 15px 25px, #fffaf2 25px 30px, ${PARTY[2]} 30px 40px, #fffaf2 40px 45px)`,
@@ -536,9 +532,6 @@ export const ENVELOPE: Record<GuestTheme, { border: string; pad: number; body: s
     body: "#fbe8c8",
     letter: "#fffdf8",
     rule: "#e3c99a",
-    seal: "#c8344d",
-    sealDark: "#7d1b2c",
-    sealLight: "#e8697d",
   },
   evento: {
     border: `linear-gradient(${GOLD}, ${GOLD})`,
@@ -546,14 +539,11 @@ export const ENVELOPE: Record<GuestTheme, { border: string; pad: number; body: s
     body: "#f5f0e6",
     letter: "#ffffff",
     rule: "#dccfb5",
-    seal: GOLD,
-    sealDark: "#86683a",
-    sealLight: "#dcc493",
   },
 };
 
 /** Fondo attorno a busta e lettera, anche della pagina del link (così non si vede lo stacco). Qui e non
- * in `GuestMenuSheet` perché la pagina è un server component e non può chiamare funzioni di un modulo client */
+ * in `GuestMenuSheet.tsx` perché la pagina è un server component e non può chiamare funzioni di un modulo client */
 export const guestBackdrop = (theme: GuestTheme) => `color-mix(in oklch, ${THEME[theme].bg} 78%, ${THEME[theme].ink})`;
 
 /**
@@ -623,9 +613,7 @@ export function EnvelopeStamp({ theme, bg, date }: { theme: GuestTheme; bg: stri
         <G transform="rotate(6 70 42)">
           <Stamp x={46} y={8} w={46} h={58} bg={bg} />
         </G>
-        <G className="gs-postmark" style={{ transformOrigin: "30px 50px" }}>
-          <Postmark x={30} y={50} r={19} color={CARD.brown} />
-        </G>
+        <Postmark x={30} y={50} r={19} color={CARD.brown} />
       </Svg>
     );
   if (theme === "compleanno")
