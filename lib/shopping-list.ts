@@ -1,5 +1,9 @@
+import { displayUnit } from "@/lib/units";
+
 // Aggregazione ingredienti delle ricette di un menù in una lista della spesa.
-// Raggruppa per nome+unità normalizzati (case-insensitive); quando gli ingredienti
+// Raggruppa per nome+unità normalizzati (case-insensitive; dal 02/12/2026 l'unità passa da
+// `displayUnit`, così «200 gr» e «100 g» di farina fanno una riga sola «300 g» e «qb»/«q.b.» non
+// sdoppiano l'ingrediente; le ricette salvate non cambiano); quando gli ingredienti
 // verranno unificati via IngredientMaster, Ingredient.name viene riscritto dal merge
 // (vedi app/api/admin/ingredients/merge/route.ts) e la lista si allinea da sola.
 
@@ -32,7 +36,7 @@ export function buildShoppingList(recipes: ShoppingListRecipe[]): ShoppingListIt
     for (const ing of recipe.ingredients) {
       const name = ing.name.trim();
       if (!name) continue;
-      const unit = ing.unit?.trim() || null;
+      const unit = displayUnit(ing.unit);
       const key = `${name.toLowerCase()}|${(unit ?? "").toLowerCase()}`;
 
       let item = map.get(key);

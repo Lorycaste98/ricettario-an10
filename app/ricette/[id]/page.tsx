@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { ExternalLink, CalendarDays, StickyNote, Link2, Clock, Users } from "lucide-react";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
-import { flattenRecipe, recipeDetailSelect } from "@/lib/api";
+import { flattenRecipe } from "@/lib/api";
+import { getRecipeDetail } from "@/lib/queries";
 import { BackLink } from "@/components/ui/BackLink";
 import { ViewerImage } from "@/components/ui/ViewerImage";
 import { ReviewSection } from "@/components/recipe/ReviewSection";
@@ -25,11 +26,11 @@ import type { Metadata } from "next";
  */
 export async function generateMetadata({ params }: PageProps<"/ricette/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const recipe = await db.recipe.findUnique({
-    where: { id: Number(id) || 0 },
-    select: { name: true, published: true, quick: true, prep: true, cook: true, servings: true, servingsUnit: true },
-  });
-  if (!recipe) return { title: "Ricetta non trovata" };
+  // stessa lettura della pagina (getRecipeDetail è in `cache` di React: una sola query)
+  const isAdmin = !!(await getSession());
+  const recipe = await getRecipeDetail(Number(id) || 0, isAdmin);
+  // non pronta o veloce: al visitatore nemmeno il nome nel titolo della scheda (prima trapelava)
+  if (!recipe || ((!recipe.published || recipe.quick) && !isAdmin)) return { title: "Ricetta non trovata", robots: { index: false, follow: false } };
   const title = `${recipe.name} — Ricettario`;
   if (!recipe.published || recipe.quick) return { title, robots: { index: false, follow: false } };
   const time = formatMinutes((recipe.prep ?? 0) + (recipe.cook ?? 0));
@@ -46,13 +47,22 @@ export async function generateMetadata({ params }: PageProps<"/ricette/[id]">): 
 
 export default async function RecipePage({ params }: PageProps<"/ricette/[id]">) {
   const { id } = await params;
+  const recipeId = Number(id) || 0;
+  const session = await getSession();
+  const isAdmin = !!session;
 
-  // Select condiviso con l'API (`recipeDetailSelect`): duplicarlo qui aveva già
-  // fatto perdere per strada un campo nuovo (`Ingredient.section`)
-  const raw = await db.recipe.findUnique({
-    where: { id: Number(id) },
-    select: recipeDetailSelect,
-  });
+  // Select condiviso con l'API (`recipeDetailSelect`, dentro getRecipeDetail): duplicarlo qui aveva
+  // già fatto perdere per strada un campo nuovo (`Ingredient.section`). Visitatore: dalla cache.
+  // Voto personale dell'admin (uno per account, distinto dalle recensioni ospiti) in parallelo
+  const [raw, myRating] = await Promise.all([
+    getRecipeDetail(recipeId, isAdmin),
+    session
+      ? db.recipeRating.findUnique({
+          where: { adminId_recipeId: { adminId: session.adminId, recipeId } },
+          select: { rating: true, note: true },
+        })
+      : null,
+  ]);
 
   if (!raw) notFound();
 
@@ -60,17 +70,7 @@ export default async function RecipePage({ params }: PageProps<"/ricette/[id]">)
   if (raw.quick) notFound();
 
   // Le ricette non pronte sono visibili solo agli admin
-  const session = await getSession();
-  const isAdmin = !!session;
   if (!raw.published && !isAdmin) notFound();
-
-  // Voto personale dell'admin loggato (uno per account): distinto dalle recensioni ospiti
-  const myRating = session
-    ? await db.recipeRating.findUnique({
-        where: { adminId_recipeId: { adminId: session.adminId, recipeId: raw.id } },
-        select: { rating: true, note: true },
-      })
-    : null;
 
   const recipe = flattenRecipe(raw) as ReturnType<typeof flattenRecipe> & typeof raw;
 

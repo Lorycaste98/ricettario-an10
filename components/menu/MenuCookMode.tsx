@@ -22,6 +22,7 @@ import { PotIcon } from "@/components/icons";
 import { Button, IconButton } from "@/components/ds/Button";
 import { StepProgress } from "@/components/ds/Progress";
 import { QuickRecipeTag, Tag } from "@/components/ds/Tag";
+import { displayUnit } from "@/lib/units";
 
 // Card ricetta della modalità cucina (restyle fase 4): bianca come le altre schede.
 // `min-w-0`: senza, la traccia della griglia si allarga alla min-content della card
@@ -73,10 +74,10 @@ function ingredientParts(ing: CookIngredient, qty: number | null, split: boolean
   const resolved = resolveLinkQty(qty, ing.qty, split);
   const amount =
     resolved != null
-      ? [formatQty(resolved), ing.unit].filter(Boolean).join(" ")
+      ? [formatQty(resolved), displayUnit(ing.unit)].filter(Boolean).join(" ")
       : ing.qty != null
       ? "il resto"
-      : ing.unit ?? "";
+      : displayUnit(ing.unit) ?? "";
   return { amount, name: ing.name };
 }
 

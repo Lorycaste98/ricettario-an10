@@ -14,6 +14,7 @@ import type { ShoppingListItem } from "@/lib/shopping-list";
 import type { MenuExtraItem } from "@/lib/types";
 import { useLocalStore } from "@/lib/local-store";
 import { EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked, shoppingCheckedKey } from "@/lib/shopping-list";
+import { displayUnit } from "@/lib/units";
 
 const COLLAPSE_AT = 8;
 function formatQty(n: number): string {
@@ -139,8 +140,10 @@ export function MenuShoppingList({
   const keys = new Set([...items.map((i) => i.key), ...extra.map((e) => `extra:${e.id}`)]);
   const doneCount = [...checked].filter((k) => keys.has(k)).length;
 
-  const qtyLabel = (qty: number | null, unit: string | null) =>
-    qty != null ? `${formatQty(qty)}${unit ? ` ${unit}` : ""}` : (unit ?? "q.b.");
+  const qtyLabel = (qty: number | null, raw: string | null) => {
+    const unit = displayUnit(raw);
+    return qty != null ? `${formatQty(qty)}${unit ? ` ${unit}` : ""}` : (unit ?? "q.b.");
+  };
 
   /** 8.8 · riga della lista spesa: spunta, nome (ricette sotto), quantità a destra in arancio */
   const row = (key: string, name: string, qty: string, opts: { optional?: boolean; recipes?: string[]; onRemove?: () => void }) => {

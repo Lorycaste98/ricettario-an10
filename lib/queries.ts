@@ -11,9 +11,10 @@
  */
 
 import "server-only";
+import { cache } from "react";
 import { unstable_cache, revalidateTag } from "next/cache";
 import { db } from "@/lib/db";
-import { recipeSummarySelect, flattenRecipe } from "@/lib/api";
+import { recipeSummarySelect, recipeDetailSelect, flattenRecipe } from "@/lib/api";
 import { buildShoppingList, type ShoppingListItem } from "@/lib/shopping-list";
 
 // ---------------------------------------------------------------------------
@@ -350,6 +351,19 @@ async function queryMenuDetail(id: number, isAdmin: boolean) {
     recipeReviews: menu.recipeReviews.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
   };
 }
+
+/**
+ * Dettaglio ricetta (02/12/2026, dopo le misure dei tempi): **visitatore dalla cache** per id (tag
+ * `recipes`, scaduto da salvataggi, voti e eliminazioni), admin fresco. Avvolto in `cache` di React:
+ * nella stessa richiesta pagina e `generateMetadata` fanno **una sola** lettura (prima due).
+ * ⚠️ Dalla cache le date arrivano come testo (JSON): chi le usa le passa da `new Date(...)`.
+ * Pronta/veloce le controlla la pagina.
+ */
+export const getRecipeDetail = cache((id: number, isAdmin: boolean) => {
+  const read = () => db.recipe.findUnique({ where: { id }, select: recipeDetailSelect });
+  if (isAdmin) return read();
+  return unstable_cache(read, ["recipe-detail", String(id)], { tags: [RECIPES_TAG], revalidate: REVALIDATE_SECONDS })();
+});
 
 /** Dettaglio menù. Visitatore: cache per-id + filtro published. Admin: fresco. */
 export function getMenuDetail(id: number, isAdmin: boolean) {

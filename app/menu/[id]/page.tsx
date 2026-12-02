@@ -39,6 +39,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     select: { name: true, published: true, date: true, servingTime: true, _count: { select: { recipes: true } } },
   });
   if (!menu) return { title: "Menù — Ricettario" };
+  // non pronto: al visitatore nemmeno il nome nel titolo della scheda (prima trapelava)
+  if (!menu.published && !(await getSession())) return { title: "Menù non trovato", robots: { index: false, follow: false } };
   const title = `${menu.name} — Ricettario`;
   if (!menu.published) return { title, robots: { index: false, follow: false } };
   const day = menu.date ? new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long" }).format(menu.date) : "";

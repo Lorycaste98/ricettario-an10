@@ -7,6 +7,7 @@
  */
 const ALIASES: Record<string, string> = {
   gr: "g",
+  gg: "g",
   grammi: "g",
   qb: "q.b.",
   "q.b": "q.b.",
