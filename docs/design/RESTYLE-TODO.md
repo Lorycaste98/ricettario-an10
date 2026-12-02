@@ -257,17 +257,16 @@ Dopo l'ultimo giro del proprietario sui dispositivi. Le voci aperte sopra rimand
 - [ ] **Ultimo giro del proprietario** su iPhone, iPad (verticale e orizzontale), PC; i punti trovati si scrivono qui sotto.
 - [ ] **App installata** («Aggiungi alla schermata Home») su iPhone e iPad: icona e nome, schermo intero, barra di stato bianca sulla fascia blu (anche in Gestione), iPhone in orizzontale senza contenuto sotto il notch. Android/PC se capita.
 - [x] **Menù «Per gli ospiti» da admin** (provato dal proprietario il 02/12/2026): immagine e link rifatti come **busta aperta** (`GuestMenuImage`, il link la fa vedere aprirsi), link corti `/o/[code]` e `/v/[code]`, piatti senza portata in fondo con avviso.
-- [ ] **Anteprima del link su WhatsApp** (biglietto con nome e data, niente piatti): sull'anteprima del branch la protezione di Vercel la blocca, si vede solo **in produzione** dopo il rilascio.
-- [ ] **Foglio che si spiega su iPhone vero** (pagina `/ospiti/…` e `/o/…`): l'effetto 3D di Safari è il punto delicato; con «Riduci movimento» deve comparire subito la scena finale.
-- [ ] **Ricette e menù veri da admin**: occhio e «⋯» nella testata, «Esporta in PDF», «Elimina» dal menù.
-- [ ] **Foto in Recensioni** (raggruppate per Ricetta): da guardare sull'anteprima, in locale Cloudinary non è raggiungibile.
-- [ ] **Animazione della barra**: il riquadro arancio non deve più arrivare dal basso (hub → scorri → link al menù). Corretto il 30/11, non verificabile a occhio qui.
+- [x] **Foglio che si spiega su iPhone vero**: ok (proprietario, 02/12/2026).
+- [x] **Ricette e menù veri da admin**: occhio e «⋯» nella testata, «Esporta in PDF», «Elimina» dal menù (provato dal proprietario, 02/12/2026).
+- [x] **Foto in Recensioni** (raggruppate per Ricetta): provate dal telefono, ok (02/12/2026).
+- [x] **Animazione della barra**: il riquadro arancio non arriva più dal basso (proprietario, 02/12/2026).
 - [ ] Poi il **rilascio** (fase 10).
 
 ### Miglioramenti possibili (oggi funziona già)
-- [ ] **Filo colorato a sinistra delle schede «Sto cucinando»** (`CookingBar.tsx`, colore = tipo del passo): segnalato da Impeccable come scelta «da template»; al suo posto l'icona del tipo di passo o un anellino di avanzamento.
-- [ ] **Rimbalzo del logo animato** all'accesso (`an10a-drop` in `globals.css`): caduta che rallenta decisa senza rimbalzo (`cubic-bezier(0.16, 1, 0.3, 1)`) o comparsa in scala.
-- [ ] **Pallino della categoria** nelle righe ricetta del dettaglio menù (8.3): diventa anche lui l'etichetta 6.13, come card e testata?
+- [x] ~~Filo colorato a sinistra delle schede «Sto cucinando»~~: **resta** (proprietario, 02/12/2026): dice il tipo del passo senza allargare le schede, sul telefono conta lo spazio.
+- [x] **Rimbalzo del logo animato** all'accesso: tolto, l'uovo cade e si posa rallentando (02/12/2026).
+- [x] **Pallino della categoria** nelle righe ricetta del dettaglio menù: ora etichetta 6.13 piccola (02/12/2026).
 - [ ] **Unità uniformate** («cucchiaino», «g», «q.b.») anche in lista spesa e modalità cucina, come già a schermo nella ricetta.
 - [ ] **Notifiche dei timer a telefono bloccato**: servono le notifiche push (service worker, chiavi VAPID, invio dal server; su iPhone solo da app installata). Lavoro a parte.
 - [ ] **Schermate di avvio iOS** per l'app installata (oggi un attimo di bianco all'apertura).
@@ -283,6 +282,7 @@ Dopo l'ultimo giro del proprietario sui dispositivi. Le voci aperte sopra rimand
 - [ ] Eliminare `app/prova-elementi/` (pagina di prova dei componenti).
 - [ ] Unione di `feat/restyle-frontend` in `main` e pubblicazione in produzione.
 - [ ] Prova veloce in produzione (vetrina, accesso, una ricetta, un menù, Gestione).
+- [ ] **Da verificare dopo il rilascio**: anteprima dei link su WhatsApp (menù ospiti: biglietto con nome e data, niente piatti; vetrina; link dei voti). Sull'anteprima del branch la protezione di Vercel blocca chi legge le anteprime.
 - [ ] Eliminare il branch e i deployment di anteprima; aggiornare `CLAUDE.md` (togliere i rimandi al restyle «in corso»).
 
 ---

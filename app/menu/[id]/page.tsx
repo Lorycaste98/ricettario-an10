@@ -15,6 +15,7 @@ import { ViewerImage } from "@/components/ui/ViewerImage";
 import { PageHeader } from "@/components/ds/PageHeader";
 import { GuestRatingTag, QuickRecipeTag, Tag } from "@/components/ds/Tag";
 import { NoPhoto } from "@/components/recipe/NoPhoto";
+import { CategoryLabel } from "@/components/recipe/CardCategory";
 import { PotIcon } from "@/components/icons";
 import { An10MenuMark } from "@/components/brand/An10MenuMark";
 import { MenuShoppingList } from "@/components/menu/MenuShoppingList";
@@ -214,13 +215,8 @@ export default async function MenuDetailPage({ params }: Params) {
                         {recipe.quick && <QuickRecipeTag />}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-(length:--fs-meta) text-grigio">
-                        {recipe.categories[0] && (
-                          <span
-                            className="size-2 shrink-0 rounded-full"
-                            style={{ background: recipe.categories[0].color }}
-                            title={recipe.categories[0].name}
-                          />
-                        )}
+                        {/* 6.13 · etichetta di categoria piccola (prima era un pallino, 02/12/2026) */}
+                        <CategoryLabel cats={recipe.categories} className="text-[0.75rem]" />
                         {totalTime > 0 && (
                           <span className="tabular flex items-center gap-1">
                             <Clock className="size-3.5" aria-hidden />{" "}
