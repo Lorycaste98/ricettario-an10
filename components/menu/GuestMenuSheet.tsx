@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { serveLine, type GuestSheet } from "@/lib/menu-guest-card";
 import { An10Logo } from "@/components/brand/An10Logo";
-import { Divider, ENVELOPE, EnvelopeStamp, THEME, WaxSeal, guestBackdrop } from "./guest-themes";
+import { Divider, ENVELOPE, EnvelopeStamp, THEME, TopOrnament, WaxSeal, guestBackdrop } from "./guest-themes";
 import { Svg } from "./guest-svg";
 import { guestSerif, guestTypewriter } from "./guest-fonts";
 
@@ -180,6 +180,130 @@ export function GuestMenuSheet({
             <Divider theme={sheet.theme} k={1} color={e.rule} />
           </div>
           {cta && <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>{cta}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── immagine: la busta già aperta ───────────── */
+
+/**
+ * **Immagine PNG** del menù per gli ospiti (02/12/2026, scelta fra «busta già aperta» e «cartoncino
+ * come il PDF»): senza animazione la busta che si apre non regge, quindi l'immagine mostra la scena
+ * conclusa. La lettera col menù quasi tutta sfilata e appena inclinata (ceralacca e logo in cima,
+ * nome, data, portate), in basso la tasca della busta del tema con logo grande, data e
+ * francobollo/palloncini/alloro; ai lati della lettera l'interno scuro della busta. WhatsApp mostra
+ * l'immagine intera, niente ritaglio da considerare.
+ */
+/** altezza della tasca della busta (bordo compreso) e quanto copre la lettera */
+const POCKET = 132;
+const TUCK = 70;
+const BOTTOM = 18;
+
+export function GuestMenuImage({ menu, sheet, ref }: { menu: GuestMenuInfo; sheet: GuestSheet; ref?: Ref<HTMLDivElement> }) {
+  const t = THEME[sheet.theme];
+  const e = ENVELOPE[sheet.theme];
+  const when = serveLine(menu.date, menu.servingTime);
+  const dish: CSSProperties = { fontSize: 19, lineHeight: 1.3, margin: "0 0 4px", textWrap: "balance" };
+  const dishes = (list: string[]) => (
+    <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+      {list.map((d, j) => (
+        <li key={j} style={dish}>
+          {d}
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div ref={ref} style={{ position: "relative", width: GUEST_SHEET_W, background: guestBackdrop(sheet.theme), padding: `18px 0 ${BOTTOM}px`, color: t.ink, fontFamily: SERIF }}>
+      {/* bocca della busta: l'interno più scuro che si vede ai lati della lettera */}
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          left: 12 + e.pad,
+          right: 12 + e.pad,
+          bottom: BOTTOM + POCKET - 4,
+          height: 34,
+          zIndex: 0,
+          background: `linear-gradient(to bottom, color-mix(in oklch, ${e.body} 70%, ${t.ink}), color-mix(in oklch, ${e.body} 85%, ${t.ink}))`,
+          borderRadius: "3px 3px 0 0",
+        }}
+      />
+
+      {/* lettera */}
+      <div
+        style={{
+          position: "relative",
+          zIndex: 1,
+          margin: "0 36px",
+          transform: "rotate(-1.6deg)",
+          transformOrigin: "50% 100%",
+          background: e.letter,
+          padding: `30px 26px ${TUCK + 26}px`,
+          textAlign: "center",
+          boxShadow: "0 4px 16px rgb(40 30 20 / 0.2)",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <TopOrnament theme={sheet.theme} k={0.75} />
+          <span style={{ color: t.title, display: "block", margin: "2px 0 14px" }}>
+            <An10Logo variant="orizzontale" title="AN10" className="h-4 w-auto" />
+          </span>
+          <h1
+            style={{
+              fontFamily: titleFont(t.titleFont),
+              fontWeight: 700,
+              fontSize: 32 * (t.titleScale ?? 1),
+              lineHeight: 1.1,
+              color: t.title,
+              margin: 0,
+              maxWidth: 290,
+              textWrap: "balance",
+            }}
+          >
+            {menu.name}
+          </h1>
+          {when && <p style={{ fontStyle: "italic", fontSize: 16, margin: "10px 0 0" }}>{when}</p>}
+          {menu.description && <p style={{ fontStyle: "italic", fontSize: 15, lineHeight: 1.45, color: t.soft, margin: "8px 0 0", maxWidth: 280 }}>{menu.description}</p>}
+        </div>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <Divider theme={sheet.theme} k={1} color={e.rule} />
+        </div>
+        {sheet.courses.map((c, i) => (
+          <section key={i} style={{ marginBottom: 24 }}>
+            {c.name && (
+              <h2 style={{ fontFamily: SANS, fontWeight: 700, fontSize: 12, letterSpacing: "0.22em", textTransform: "uppercase", color: t.course, margin: "0 0 8px" }}>
+                {c.name}
+              </h2>
+            )}
+            {dishes(c.dishes)}
+          </section>
+        ))}
+        {sheet.loose.length > 0 && (
+          <section>
+            {sheet.courses.length > 0 && (
+              <div style={{ display: "flex", justifyContent: "center", marginTop: -12 }}>
+                <Divider theme={sheet.theme} k={0.8} color={e.rule} />
+              </div>
+            )}
+            {dishes(sheet.loose)}
+          </section>
+        )}
+      </div>
+
+      {/* tasca della busta, davanti: copre il fondo della lettera */}
+      <div style={{ position: "relative", zIndex: 2, margin: `-${TUCK}px 12px 0`, padding: e.pad, background: e.border, boxShadow: "0 -3px 10px rgb(40 30 20 / 0.18)" }}>
+        <div style={{ position: "relative", height: POCKET - e.pad * 2, background: e.body }}>
+          <div style={{ position: "absolute", left: 22, top: 20, right: 116 }}>
+            <span style={{ color: t.title, display: "block" }}>
+              <An10Logo variant="orizzontale" title="AN10" className="h-6 w-auto" />
+            </span>
+            {when && <p style={{ fontStyle: "italic", fontSize: 15, lineHeight: 1.3, margin: "12px 0 0", textWrap: "balance" }}>{when}</p>}
+          </div>
+          <EnvelopeStamp theme={sheet.theme} bg={e.body} />
         </div>
       </div>
     </div>

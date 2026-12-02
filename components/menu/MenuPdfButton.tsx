@@ -22,7 +22,7 @@ import type { StepIngredientLink } from "@/lib/step-ingredients";
 import { GUEST_THEME_INK, guestSheet, type GuestCard, type GuestRecipe } from "@/lib/menu-guest-card";
 import { GuestMenuEditor, toEditorState, toGuestCard, type GuestEditorState } from "./GuestMenuEditor";
 import type { MenuPdfMeta, MenuPdfRecipe, MenuPdfTocItem } from "./MenuPdfDocument";
-import { GuestMenuSheet } from "./GuestMenuSheet";
+import { GuestMenuImage } from "./GuestMenuSheet";
 
 export interface MenuPdfProps {
   /** Ricette del menù in ordine. Le "veloci" (`quick`) non hanno dettaglio: solo nell'elenco in copertina */
@@ -115,7 +115,7 @@ function canShareFile(file: File): boolean {
  *   ricette con ingredienti e passi, `MenuPdfDocument`) e **Per gli ospiti**: organizzazione per
  *   portate (`GuestMenuEditor`, salvata col menù in `MenuGuestCard` su «Avanti»), poi tre uscite
  *   (27/11/2026): **PDF** A4 (`GuestMenuPdfDocument`), **Immagine** PNG (fotografia con
- *   `html-to-image` del foglio web `GuestMenuSheet` disegnato fuori schermo) e **Link** alla pagina
+ *   `html-to-image` di `GuestMenuImage`, la busta già aperta, disegnata fuori schermo) e **Link** alla pagina
  *   pubblica `/ospiti/[token]` (Copia, Invia, Apri). PDF e immagine si **scaricano da soli** appena
  *   pronti (01/12/2026: prima c'era un passo «PDF pronto» con «Scarica»); la finestra resta sulla
  *   scelta con la riga verde «Scaricato …» e, dove c'è, «Invia» (`navigator.share`): iOS accetta
@@ -518,7 +518,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
             {/* foglio web fuori schermo: è quello che diventa l'immagine */}
             {guest && draft && (
               <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px]">
-                <GuestMenuSheet ref={sheetRef} menu={menu} sheet={guestSheet(toGuestCard(draft), guest.recipes)} />
+                <GuestMenuImage ref={sheetRef} menu={menu} sheet={guestSheet(toGuestCard(draft), guest.recipes)} />
               </div>
             )}
           </div>

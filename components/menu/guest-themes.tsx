@@ -583,3 +583,4 @@ export function EnvelopeStamp({ theme, bg }: { theme: GuestTheme; bg: string }) 
     </Svg>
   );
 }
+
