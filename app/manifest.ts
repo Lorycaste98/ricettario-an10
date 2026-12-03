@@ -15,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Il mio personale ricettario: ricette, menù e tempi di preparazione.",
     lang: "it",
     dir: "ltr",
-    start_url: "/",
+    start_url: "/ricette",
     scope: "/",
     display: "standalone",
     background_color: "#f4f9fb",

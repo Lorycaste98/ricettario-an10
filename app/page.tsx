@@ -18,10 +18,16 @@ import { buttonClasses } from "@/components/ds/button-classes";
  * ha la stessa navigazione (Ricette, Menù, Cerca, Preferiti, Accedi). In cima la fascia blu con
  * logo e ricerca globale (overlay), sotto le ultime ricette e gli ultimi menù pronti.
  * Admin loggato: la pagina iniziale è la libreria ricette (decisione del 16/11/2026).
+ *
+ * **Spenta il 03/12/2026**: nessun link dell'app portava qui, quindi la vedeva solo chi apriva
+ * l'indirizzo nudo. Ora `/` porta a `/ricette` per tutti (l'«Accedi» per i visitatori sta nella
+ * testata di Ricette). Il codice resta: per riaccenderla basta `SHOW_VETRINA = true`.
  */
+const SHOW_VETRINA: boolean = false;
+
 export default async function LandingPage() {
   const session = await getSession();
-  if (session) redirect("/ricette");
+  if (session || !SHOW_VETRINA) redirect("/ricette");
 
   // Dati pubblici serviti dalla cache (invalidata sui mutate admin)
   const [recipes, menus] = await Promise.all([getHomeRecipes(), getHomeMenus()]);
