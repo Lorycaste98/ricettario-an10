@@ -66,7 +66,7 @@ export function useCollectionView(list: ListKind) {
 
   const controls = <ViewSwitch view={view} onView={setView} />;
   const colsControl = (
-    <ColsStepper
+    <ColsControl
       cols={activeCols}
       isAuto={cols === 0}
       canLess={activeCols > 1}
@@ -74,6 +74,7 @@ export function useCollectionView(list: ListKind) {
       onLess={() => step(-1)}
       onMore={() => step(1)}
       onAuto={() => setCols(0)}
+      onManual={() => setCols(Math.max(1, Math.min(maxCols, activeCols || autoCols || 1)))}
     />
   );
 
@@ -96,8 +97,12 @@ export function ViewSwitch({ view, onView }: { view: ViewMode; onView: (v: ViewM
   );
 }
 
-/** «− N per riga +»; tocco sul numero = torna automatico. */
-function ColsStepper({
+/**
+ * Card per riga (Impostazioni, 03/12/2026): scelta esplicita «Automatico | Scelgo io» e, solo con
+ * «Scelgo io», «− N +». Prima era un solo «− N A +» col tocco sul numero per tornare automatico:
+ * un gesto nascosto e una lettera da indovinare.
+ */
+function ColsControl({
   cols,
   isAuto,
   canLess,
@@ -105,6 +110,7 @@ function ColsStepper({
   onLess,
   onMore,
   onAuto,
+  onManual,
 }: {
   cols: number;
   isAuto: boolean;
@@ -113,28 +119,35 @@ function ColsStepper({
   onLess: () => void;
   onMore: () => void;
   onAuto: () => void;
+  onManual: () => void;
 }) {
   const stepBtn =
     "hit-44 flex size-[calc(var(--h-field)-6px)] items-center justify-center rounded-[0.5rem] text-blu-800 hover:bg-white/60 disabled:opacity-35 disabled:hover:bg-transparent [&>svg]:size-4";
   return (
-    <div className="flex shrink-0 items-center rounded-[0.6875rem] bg-blu-120 p-[3px]" role="group" aria-label="Card per riga">
-      <button type="button" className={stepBtn} onClick={onLess} disabled={!canLess} aria-label="Meno card per riga">
-        <Minus />
-      </button>
-      <button
-        type="button"
-        onClick={onAuto}
-        disabled={isAuto}
-        title={isAuto ? "Automatico" : "Torna automatico"}
-        className="tabular min-w-[2.25rem] px-1 text-center text-[0.875rem] font-bold text-blu-950 disabled:cursor-default"
-        aria-label={isAuto ? `${cols} per riga, automatico` : `${cols} per riga: tocca per tornare automatico`}
-      >
-        {cols || "–"}
-        {isAuto && <span className="ml-0.5 text-[0.6875rem] font-semibold text-grigio">A</span>}
-      </button>
-      <button type="button" className={stepBtn} onClick={onMore} disabled={!canMore} aria-label="Più card per riga">
-        <Plus />
-      </button>
+    <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <Segmented<"auto" | "manual">
+        label="Card per riga"
+        value={isAuto ? "auto" : "manual"}
+        onChange={(v) => (v === "auto" ? onAuto() : onManual())}
+        options={[
+          { value: "auto", label: "Automatico" },
+          { value: "manual", label: "Scelgo io" },
+        ]}
+        className="shrink-0"
+      />
+      {!isAuto && (
+        <div className="flex shrink-0 items-center rounded-[0.6875rem] bg-blu-120 p-[3px]" role="group" aria-label="Card per riga">
+          <button type="button" className={stepBtn} onClick={onLess} disabled={!canLess} aria-label="Meno card per riga">
+            <Minus />
+          </button>
+          <span className="tabular min-w-[2.25rem] px-1 text-center text-[0.875rem] font-bold text-blu-950" aria-live="polite">
+            {cols || "–"}
+          </span>
+          <button type="button" className={stepBtn} onClick={onMore} disabled={!canMore} aria-label="Più card per riga">
+            <Plus />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

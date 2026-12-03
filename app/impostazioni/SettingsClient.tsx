@@ -156,8 +156,8 @@ function ListSettings({ list }: { list: ListKind }) {
             hint={
               // dipende dallo schermo: resta su questo dispositivo anche da admin (non va all'account)
               isAuto
-                ? "Solo su questo dispositivo. Automatico: quante ne stanno. Con − e + scegli tu; tocca il numero per tornare automatico."
-                : `Solo su questo dispositivo, al massimo ${maxCols}. Tocca il numero per tornare automatico.`
+                ? `Ora ${cols} per riga: quante ne stanno su questo schermo. Solo su questo dispositivo.`
+                : `Con − e + da 1 a ${maxCols} su questo schermo. Solo su questo dispositivo.`
             }
           >
             {colsControl}
