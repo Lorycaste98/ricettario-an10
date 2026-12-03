@@ -12,8 +12,9 @@ import { LIST_LAYOUT, LIST_PAGE, type ListKind } from "@/lib/preferences";
  * vale la griglia elastica.
  */
 export function ListSkeleton({ list }: { list: ListKind }) {
-  const { view, ref, gridStyle, cols, controls } = useCollectionView(list);
-  const count = pageSizeFor(view, cols, LIST_PAGE[list]);
+  const { view, ref, gridStyle, cols, controls, perPage } = useCollectionView(list);
+  // con «Tutte» basta una pagina normale di segnaposto: lo schermo è già pieno
+  const count = pageSizeFor(view, cols, LIST_PAGE[list], perPage === 0 ? 1 : perPage);
   return (
     <div className="flex flex-col gap-3" aria-busy>
       {/* riga del totale: «N ricette · ordinate per …» + griglia/lista */}

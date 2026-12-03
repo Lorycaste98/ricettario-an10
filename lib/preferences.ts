@@ -102,6 +102,22 @@ export const LIST_LAYOUT: Record<ListKind, { minCardRem: number; autoCard: [numb
 const viewKey = (list: ListKind) => `ricettario:list-view:${list}:view`;
 const colsKey = (list: ListKind) => `ricettario:list-view:${list}:cols`;
 const parseView = (raw: string): ViewMode => (JSON.parse(raw) === "list" ? "list" : "grid");
+const perPageKey = (list: ListKind) => `ricettario:list-view:${list}:per-page`;
+/**
+ * Quante voci per pagina (Impostazioni, 03/12/2026): multiplo della pagina normale (`LIST_PAGE`),
+ * 0 = tutte in una pagina sola (chi preferisce scorrere). Segue l'account come la vista.
+ */
+export type PerPage = 0 | 1 | 2 | 3;
+export const PER_PAGE_OPTIONS: { value: PerPage; label: string }[] = [
+  { value: 1, label: "Normale" },
+  { value: 2, label: "×2" },
+  { value: 3, label: "×3" },
+  { value: 0, label: "Tutte" },
+];
+const parsePerPage = (raw: string): PerPage => {
+  const v: unknown = JSON.parse(raw);
+  return v === 0 || v === 1 || v === 2 || v === 3 ? v : 1;
+};
 const parseCols = (raw: string): number => {
   const v = JSON.parse(raw);
   return Number.isInteger(v) && v >= 0 && v <= MAX_COLS ? v : 0;
@@ -111,7 +127,8 @@ const parseCols = (raw: string): number => {
 export function useListView(list: ListKind) {
   const [view, setView] = useLocalStore<ViewMode>(viewKey(list), "grid", parseView);
   const [cols, setCols] = useLocalStore<number>(colsKey(list), 0, parseCols);
-  return { view, setView, cols, setCols };
+  const [perPage, setPerPage] = useLocalStore<PerPage>(perPageKey(list), 1, parsePerPage);
+  return { view, setView, cols, setCols, perPage, setPerPage };
 }
 
 // ── Costi del menù (solo admin) ─────────────────────────────────────────────

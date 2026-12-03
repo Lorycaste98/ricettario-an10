@@ -2,7 +2,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { LayoutGrid, List, Minus, Plus } from "lucide-react";
-import { LIST_LAYOUT, MAX_COLS, useListView, type ListKind, type ViewMode } from "@/lib/preferences";
+import { LIST_LAYOUT, MAX_COLS, useListView, type ListKind, type PerPage, type ViewMode } from "@/lib/preferences";
 import { Segmented } from "@/components/ds/Controls";
 
 /**
@@ -29,7 +29,7 @@ function fit(width: number, min: number, gap: number) {
 
 export function useCollectionView(list: ListKind) {
   const { minCardRem, autoCard } = LIST_LAYOUT[list];
-  const { view, setView, cols, setCols } = useListView(list);
+  const { view, setView, cols, setCols, perPage, setPerPage } = useListView(list);
 
   // Larghezza e spazio fra le card misurati sul contenitore della griglia. Ref a callback: il
   // contenitore può comparire dopo (preferiti in caricamento) o cambiare (griglia ↔ lista)
@@ -77,7 +77,7 @@ export function useCollectionView(list: ListKind) {
     />
   );
 
-  return { view, setView, ref, gridStyle, controls, colsControl, cols: activeCols, maxCols, isAuto: cols === 0 };
+  return { view, setView, ref, gridStyle, controls, colsControl, cols: activeCols, maxCols, isAuto: cols === 0, perPage, setPerPage };
 }
 
 /** Interruttore griglia/lista (4.10 a icone), nella barra delle liste e nelle Impostazioni. */
@@ -186,10 +186,18 @@ export function CollectionBody({
  * (tranne l'ultima): righe intere più vicine a `base` (es. 20 ricette → 3 per riga = 21, 6 = 24).
  * Con una card per riga e nella vista a lista non c'è nulla da riempire: valgono i tetti fissi
  * `single` e `list`. Prima della misura (`cols` 0) vale `base`.
+ * `perPage` (Impostazioni) moltiplica la pagina normale; 0 = tutte in una pagina (`ALL_ON_ONE_PAGE`).
  */
-export function pageSizeFor(view: ViewMode, cols: number, { base, single, list }: { base: number; single: number; list: number }) {
-  if (view === "list") return list;
-  if (cols <= 0) return base;
-  if (cols === 1) return single;
-  return cols * Math.max(1, Math.round(base / cols));
+export const ALL_ON_ONE_PAGE = Number.MAX_SAFE_INTEGER;
+export function pageSizeFor(
+  view: ViewMode,
+  cols: number,
+  { base, single, list }: { base: number; single: number; list: number },
+  perPage: PerPage = 1,
+) {
+  if (perPage === 0) return ALL_ON_ONE_PAGE;
+  if (view === "list") return list * perPage;
+  if (cols <= 0) return base * perPage;
+  if (cols === 1) return single * perPage;
+  return cols * Math.max(1, Math.round((base * perPage) / cols));
 }

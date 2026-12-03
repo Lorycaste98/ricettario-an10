@@ -163,7 +163,7 @@ export function RecipeGrid({ recipes, categories, tags }: Props) {
     return list;
   }, [base, activeCats, activeTags, sort, order]);
 
-  const pageSize = pageSizeFor(layout.view, layout.cols, PAGE);
+  const pageSize = pageSizeFor(layout.view, layout.cols, PAGE, layout.perPage);
   const pageCount = Math.ceil(filtered.length / pageSize);
   const safePage = Math.min(Math.floor(start / pageSize), Math.max(0, pageCount - 1));
   const paginated = filtered.slice(safePage * pageSize, (safePage + 1) * pageSize);

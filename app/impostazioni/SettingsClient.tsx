@@ -17,6 +17,7 @@ import { Chip, Segmented, Switch } from "@/components/ds/Controls";
 import { ConfirmModal } from "@/components/ui/Modal";
 import {
   CollectionBody,
+  pageSizeFor,
   useCollectionView,
   ViewSwitch,
 } from "@/components/ui/CollectionView";
@@ -30,7 +31,10 @@ import { useLocalStore } from "@/lib/local-store";
 import {
   COST_OUTPUTS,
   LIST_LAYOUT,
+  LIST_PAGE,
   MENU_SORT_OPTIONS,
+  PER_PAGE_OPTIONS,
+  type PerPage,
   RECIPE_SORT_OPTIONS,
   SEARCH_RECENT_KEY,
   useCompactDetail,
@@ -128,7 +132,11 @@ function ListSettings({ list }: { list: ListKind }) {
     maxCols,
     isAuto,
     colsControl,
+    perPage,
+    setPerPage,
   } = useCollectionView(list);
+  const pageSize = pageSizeFor(view, cols, LIST_PAGE[list], perPage);
+  const noun = list === "recipes" ? "ricette" : "menù";
   return (
     <div className="flex flex-col gap-[0.9em]">
       <div>
@@ -155,6 +163,22 @@ function ListSettings({ list }: { list: ListKind }) {
             {colsControl}
           </SettingRow>
         )}
+        <SettingRow
+          label="Per pagina"
+          hint={
+            perPage === 0
+              ? `${list === "recipes" ? "Tutte le ricette" : "Tutti i menù"} in una pagina sola: si scorre, senza pagine.`
+              : `${pageSize} ${noun} per pagina${view === "grid" ? " (righe intere)" : ""}. Chi preferisce scorrere sceglie «Tutte».`
+          }
+        >
+          <Segmented<string>
+            label="Per pagina"
+            value={String(perPage)}
+            onChange={(v) => setPerPage(Number(v) as PerPage)}
+            options={PER_PAGE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
+            className="shrink-0"
+          />
+        </SettingRow>
         {list === "recipes" ? <RecipeSortRow /> : <MenuSortRow />}
       </div>
 

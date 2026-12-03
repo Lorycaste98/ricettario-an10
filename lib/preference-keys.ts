@@ -10,6 +10,8 @@ export const PREF_KEYS = [
   "ricettario:menu-sort:order",
   "ricettario:list-view:recipes:view",
   "ricettario:list-view:menus:view",
+  "ricettario:list-view:recipes:per-page",
+  "ricettario:list-view:menus:per-page",
   "ricettario:menu-costs-outputs",
   "ricettario:cooking-keep-awake",
   "ricettario:compact-detail",
