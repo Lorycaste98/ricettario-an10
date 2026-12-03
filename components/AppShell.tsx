@@ -28,10 +28,10 @@ const NO_BRAND_ROUTE = /^\/(login\/?)?$/;
  *   legato allo schermo). Tutto il resto decide in base allo spazio del contenitore: `main` è
  *   un container (`@container`), quindi le pagine usano le varianti `@min-[620px]:` ecc.
  * - «Sto cucinando»: fila blu in cima, una scheda per ricetta.
- * - Sfondo pieno `blu-50` (in Gestione `adm-50`).
+ * - Sfondo pieno `sfondo` (azzurro pastello; in Gestione `sfondo-adm`).
  * - Tono della navigazione = chi sei (D9, `navToneFor` in AppNav): visitatore barra chiara,
  *   entrato blu scuro, «dietro le quinte» (`/admin/*` e, per l'admin, `/impostazioni`, D7) indaco
- *   `adm-900` con fondo `adm-50`. La sotto-navigazione di Gestione sta in `AdminFrame`.
+ *   `adm-900` con fondo `sfondo-adm`. La sotto-navigazione di Gestione sta in `AdminFrame`.
  * - La fascia del notch resta **sempre scura** (blu-800, indaco dietro le quinte), anche per il
  *   visitatore con la barra chiara: da app installata la barra di stato è trasparente con il testo
  *   bianco (`black-translucent`), su una fascia chiara non si leggerebbe.
@@ -59,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <MotionConfig reducedMotion="user">
     <div
-      className={clsx("flex min-h-dvh [--tabs-h:3.75rem]", admin ? "bg-adm-50" : "bg-blu-50")}
+      className={clsx("flex min-h-dvh [--tabs-h:3.75rem]", admin ? "bg-sfondo-adm" : "bg-sfondo")}
       style={
         {
           // spazio in fondo su telefono: barra in basso + la collinetta della lente al centro, che sale sopra la barra

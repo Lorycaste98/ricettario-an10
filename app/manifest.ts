@@ -18,7 +18,7 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/ricette",
     scope: "/",
     display: "standalone",
-    background_color: "#f4f9fb",
+    background_color: "#ecf7fb",
     theme_color: "#074f67",
     categories: ["food", "lifestyle"],
     icons: [

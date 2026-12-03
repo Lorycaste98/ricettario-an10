@@ -4,7 +4,7 @@ import { ReviewPageHeader } from "@/components/menu/ReviewPageHeader";
 /** Link dei voti non valido (token sbagliato, copiato a metà, menù tolto): solo il logo, niente inviti a votare */
 export default function RecensisciNotFound() {
   return (
-    <div className="ds min-h-dvh bg-blu-50 text-blu-950">
+    <div className="ds min-h-dvh bg-sfondo text-blu-950">
       <ReviewPageHeader />
       <section className="mx-auto flex min-h-[60dvh] max-w-md flex-col items-center justify-center gap-2 px-5 text-center">
         <span className="mb-2 flex size-14 items-center justify-center rounded-full bg-blu-100 text-blu-800">

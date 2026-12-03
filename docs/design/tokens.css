@@ -16,8 +16,9 @@
   --blu-200:oklch(86% 0.028 226);
   --blu-150:oklch(91% 0.021 224);
   --blu-120:oklch(91.7% 0.026 224);
-  --blu-100:oklch(95% 0.017 225);
+  --blu-100:oklch(94.3% 0.019 225);
   --blu-50:oklch(98% 0.006 224);
+  --sfondo:oklch(96.8% 0.013 224);--sfondo-adm:oklch(96.6% 0.012 255);
   --grigio:oklch(51% 0.038 226);
   --grigio-chiaro:oklch(65% 0.034 225);
   --nav-ink:oklch(92.3% 0.027 221);--nav-muted:oklch(80% 0.05 223);

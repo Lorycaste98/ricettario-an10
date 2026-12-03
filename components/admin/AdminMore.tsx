@@ -85,7 +85,7 @@ export function AdminMore({
         onClose={close}
         title={pages ? "Sezioni" : "Altro"}
         variant="drawer"
-        bodyClassName="bg-adm-50 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]!"
+        bodyClassName="bg-sfondo-adm pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]!"
       >
         {pages && (
           <>

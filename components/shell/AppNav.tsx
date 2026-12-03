@@ -20,7 +20,7 @@ import { ClocheIcon } from "@/components/icons";
  * - Entrato: quinta voce = cappello da cuoco col nome → `/admin`, la zona «dietro le quinte»
  *   (gestione del sito + «Tu»: profilo, impostazioni, esci). È attiva su `/admin/*` e `/impostazioni`.
  *
- * **Tono della barra = chi sei** (D9): `guest` chiara (`blu-100`), `chef` blu scuro (`blu-800`),
+ * **Tono della barra = chi sei** (D9): `guest` chiara (`blu-150`, dal 03/12/2026: sul fondo azzurro la `blu-100` si perdeva), `chef` blu scuro (`blu-800`),
  * `backstage` indaco (`adm-900`, D7). Lo decide `AppShell` (`navToneFor`).
  *
  * **Voce attiva**: riquadro `arancio-pieno` attorno a icona e scritta, che scivola fra le voci
@@ -100,13 +100,13 @@ function useActive() {
 
 const TONE = {
   guest: {
-    bar: "bg-blu-100 text-blu-800",
-    edgeRail: "border-r border-blu-150",
-    edgeTab: "border-t border-blu-150",
+    bar: "bg-blu-150 text-blu-800",
+    edgeRail: "border-r border-blu-200",
+    edgeTab: "border-t border-blu-200",
     ink: "text-blu-800",
-    hover: "hover:bg-blu-150",
-    ring: "[--ring:var(--color-blu-100)]",
-    hump: "text-blu-100",
+    hover: "hover:bg-blu-200",
+    ring: "[--ring:var(--color-blu-150)]",
+    hump: "text-blu-150",
   },
   chef: {
     bar: "bg-blu-800 text-nav-ink",
@@ -212,7 +212,7 @@ function Hump({ tone }: { tone: NavTone }) {
     >
       <path d="M0 14 C20 14 25 0 46 0 C67 0 72 14 92 14 Z" fill="currentColor" />
       {/* visitatore: la barra chiara ha un filo in cima, la collinetta lo segue */}
-      {tone === "guest" && <path d="M0 13.5 C20 13.5 25 0.5 46 0.5 C67 0.5 72 13.5 92 13.5" fill="none" className="stroke-blu-150" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
+      {tone === "guest" && <path d="M0 13.5 C20 13.5 25 0.5 46 0.5 C67 0.5 72 13.5 92 13.5" fill="none" className="stroke-blu-200" strokeWidth={1} vectorEffect="non-scaling-stroke" />}
     </svg>
   );
 }

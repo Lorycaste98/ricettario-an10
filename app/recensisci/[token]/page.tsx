@@ -49,7 +49,7 @@ export default async function RecensisciMenuPage({ params }: Params) {
   const groups: ReviewGroup[] = [...courses, ...(others.length ? [{ name: courses.length ? "Altri piatti" : null, recipes: others }] : [])];
 
   return (
-    <div className="ds min-h-dvh bg-blu-50 text-blu-950">
+    <div className="ds min-h-dvh bg-sfondo text-blu-950">
       <ReviewPageHeader name={menu.name} date={menu.date ? menu.date.toISOString() : null} />
       <div className="mx-auto w-full max-w-xl px-3 pt-4">
         <MenuReviewForm token={token} groups={groups} />

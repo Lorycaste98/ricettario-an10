@@ -125,12 +125,12 @@ html[data-compact] .cx-clamp:not([data-open]) {
    trasparenza). Sfocatura forte: della pagina sotto restano macchie di colore, non scritte.
    «Riduci trasparenza» → fondo pieno. */
 .search-glass {
-  background: color-mix(in oklch, var(--color-blu-50) 72%, transparent);
+  background: color-mix(in oklch, var(--color-sfondo) 72%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(1.4);
   backdrop-filter: blur(22px) saturate(1.4);
 }
 @media (prefers-reduced-transparency: reduce) {
-  .search-glass { background: var(--color-blu-50); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .search-glass { background: var(--color-sfondo); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* Bersaglio toccabile ≥ 44px su touch (DESIGN D4) per i controlli che a vista sono più piccoli
@@ -156,13 +156,13 @@ html[data-compact] .cx-clamp:not([data-open]) {
 }
 
 html {
-  background-color: var(--color-blu-50); /* fondo pieno del restyle; il notch è coperto da AppShell */
+  background-color: var(--color-sfondo); /* fondo pieno del restyle; il notch è coperto da AppShell */
   overscroll-behavior: none;
   overscroll-behavior-y: none;
 }
 
 body {
-  background-color: var(--color-blu-50);
+  background-color: var(--color-sfondo);
   color: var(--color-blu-950);
   font-family: var(--font-system);
   min-height: 100dvh;
