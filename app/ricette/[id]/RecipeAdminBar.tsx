@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { FileDown, Heart, Minimize2, Pencil, Trash2 } from "lucide-react";
+import { FileDown, Heart, Minimize2, Pencil, Share2, Trash2 } from "lucide-react";
+import { useShareLink } from "@/components/ui/ShareLink";
 import { useAuth } from "@/components/AuthProvider";
 import { ConfirmModal } from "@/components/ui/Modal";
 import { VisibilityToggle } from "@/components/ds/Controls";
@@ -21,7 +22,8 @@ const WIDE = "@max-[620px]:hidden";
  * - Admin: l'occhio pronta/non pronta (4.8) è sempre in vista; Modifica, PDF, preferito ed Elimina
  *   sono bottoni quadrati da 620px di contenitore, sotto stanno nel menù «⋯» (3.14).
  * - Visitatore: PDF e preferito sempre in vista, nel «⋯» la vista compatta.
- * - Il «⋯» c'è sempre: «Vista compatta» (preferenza unica, `useCompactDetail`) e, su contenitore
+ * - Il «⋯» c'è sempre: «Condividi link» (`useShareLink`: da app installata non c'è la barra
+ *   dell'indirizzo), «Vista compatta» (preferenza unica, `useCompactDetail`) e, su contenitore
  *   stretto, anche le azioni nascoste (`narrowOnly`).
  * La visibilità cambia subito (l'occhio si anima al tocco) e torna indietro se la PATCH fallisce.
  * Gemello di `app/menu/[id]/MenuAdminBar.tsx`.
@@ -41,6 +43,8 @@ export function RecipeAdminBar({
   const { isFavorite, toggle, hydrated } = useFavorites();
   const fav = hydrated && isFavorite(recipeId);
   const [compact, setCompact] = useCompactDetail();
+  const { share, toast } = useShareLink(pdf.name);
+  const shareItem = { label: "Condividi link", icon: <Share2 />, onSelect: share };
   const compactItem = { label: "Vista compatta", icon: <Minimize2 />, checked: compact, onSelect: () => setCompact(!compact) };
   const [isPublished, setIsPublished] = useState(published);
   const [toggling, setToggling] = useState(false);
@@ -76,7 +80,8 @@ export function RecipeAdminBar({
       <>
         <RecipePdfButton recipe={pdf} />
         <FavoriteButton recipeId={recipeId} variant="icon" />
-        <ActionMenu items={[compactItem]} />
+        <ActionMenu items={[shareItem, compactItem]} />
+        {toast}
       </>
     );
   }
@@ -109,6 +114,7 @@ export function RecipeAdminBar({
             narrowOnly: true,
             onSelect: () => toggle(recipeId),
           },
+          shareItem,
           compactItem,
           { label: "Elimina ricetta", icon: <Trash2 />, tone: "danger", narrowOnly: true, onSelect: () => setConfirmDelete(true) },
         ]}
@@ -122,6 +128,7 @@ export function RecipeAdminBar({
         message="L'operazione è irreversibile e cancellerà anche ingredienti, passi e recensioni."
         loading={deleting}
       />
+      {toast}
     </>
   );
 }

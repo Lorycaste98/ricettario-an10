@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { FileDown, Minimize2, Pencil, Trash2 } from "lucide-react";
+import { FileDown, Minimize2, Pencil, Share2, Trash2 } from "lucide-react";
+import { useShareLink } from "@/components/ui/ShareLink";
 import { useAuth } from "@/components/AuthProvider";
 import { ConfirmModal } from "@/components/ui/Modal";
 import { VisibilityToggle } from "@/components/ds/Controls";
@@ -36,6 +37,8 @@ export function MenuAdminBar({
   const router = useRouter();
   const pdfRef = useRef<PdfButtonHandle>(null);
   const [compact, setCompact] = useCompactDetail();
+  const { share, toast } = useShareLink(pdf.name);
+  const shareItem = { label: "Condividi link", icon: <Share2 />, onSelect: share };
   const compactItem = { label: "Vista compatta", icon: <Minimize2 />, checked: compact, onSelect: () => setCompact(!compact) };
   const [isPublished, setIsPublished] = useState(published);
   const [toggling, setToggling] = useState(false);
@@ -70,7 +73,8 @@ export function MenuAdminBar({
     return (
       <>
         <MenuPdfButton menu={pdf} />
-        <ActionMenu items={[compactItem]} />
+        <ActionMenu items={[shareItem, compactItem]} />
+        {toast}
       </>
     );
 
@@ -100,6 +104,7 @@ export function MenuAdminBar({
         items={[
           { label: "Modifica", icon: <Pencil />, narrowOnly: true, onSelect: () => router.push(`/admin/menu/${menuId}/modifica`) },
           { label: "Esporta", icon: <FileDown />, narrowOnly: true, onSelect: () => pdfRef.current?.start(), disabled: pdf.recipes.length === 0 },
+          shareItem,
           compactItem,
           { label: "Elimina menù", icon: <Trash2 />, tone: "danger", narrowOnly: true, onSelect: () => setConfirmDelete(true) },
         ]}
@@ -113,6 +118,7 @@ export function MenuAdminBar({
         message="L'operazione è irreversibile. Le ricette restano nel ricettario."
         loading={deleting}
       />
+      {toast}
     </>
   );
 }
