@@ -1,14 +1,14 @@
+import { COMPACT_BOOT_SCRIPT } from "@/lib/preference-keys";
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { AuthProvider } from "@/components/AuthProvider";
-import { DialogProvider } from "@/components/ui/ConfirmDialog";
+import { CardConfigProvider } from "@/components/CardConfigProvider";
+import { getCardConfig } from "@/lib/site-settings";
 import { PhotoViewer } from "@/components/ui/PhotoViewer";
 import { CookingDock } from "@/components/cooking/CookingDock";
+import { SearchOverlay } from "@/components/search/SearchOverlay";
 import { getSiteUrl } from "@/lib/site-url";
-
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
 
 const siteUrl = getSiteUrl();
 
@@ -33,27 +33,45 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
   },
+  // App installata su iPhone/iPad (fase 7): schermo intero, barra di stato trasparente sopra la
+  // fascia blu di AppShell (che copre `safe-area-inset-top`), nome breve sotto l'icona.
+  appleWebApp: {
+    capable: true,
+    title: "AN10",
+    statusBarStyle: "black-translucent",
+  },
+  // iOS trasforma in link telefonici i numeri lunghi (quantità, orari): no
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#082f49",
+  themeColor: "#074f67", // blu-800 della cornice, come `theme_color` in app/manifest.ts
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // informazioni delle card decise dall'admin per tutti (Impostazioni), cachate a tag
+  const cardConfig = await getCardConfig();
   return (
-    <html lang="it" className={`${geist.variable} h-full antialiased`}>
-      <body className="min-h-screen font-sans page-bg">
+    // suppressHydrationWarning: lo script qui sotto può aggiungere `data-compact` prima di React
+    <html lang="it" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        {/* vista compatta dei dettagli già al primo disegno, niente scatto (lib/preferences.ts) */}
+        <script dangerouslySetInnerHTML={{ __html: COMPACT_BOOT_SCRIPT }} />
+      </head>
+      <body className="ds min-h-screen">
         <AuthProvider>
-          <DialogProvider>
+          <CardConfigProvider value={cardConfig}>
             <AppShell>{children}</AppShell>
-            {/* Visore foto a schermo intero: montato una volta, si apre via evento (ViewerImage) */}
-            <PhotoViewer />
-            {/* «Sto cucinando»: bottone flottante + pannello + scheduler dei timer */}
-            <CookingDock />
-          </DialogProvider>
+          </CardConfigProvider>
+          {/* Visore foto a schermo intero: montato una volta, si apre via evento (ViewerImage) */}
+          <PhotoViewer />
+          {/* «Sto cucinando»: pannello + scheduler dei timer (fila e mini-barra stanno in AppShell) */}
+          <CookingDock />
+          {/* Ricerca globale: overlay montato una volta, si apre con openSearch() / ⌘K */}
+          <SearchOverlay />
         </AuthProvider>
       </body>
     </html>

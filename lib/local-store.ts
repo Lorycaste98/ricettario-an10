@@ -74,3 +74,35 @@ export function useLocalStore<T>(
 
   return [value, write] as const;
 }
+
+/**
+ * Cancella una chiave e avvisa chi la sta usando, che torna al suo valore di partenza
+ * (pagina Impostazioni: «Ripristina», «Cancella le ricerche recenti»).
+ */
+export function clearLocalStore(key: string, backend: StoreBackend = "local") {
+  registry.delete(key);
+  try {
+    storageFor(backend)?.removeItem(key);
+  } catch {
+    // storage non disponibile (navigazione privata): resta solo il valore in memoria
+  }
+  window.dispatchEvent(new Event(changeEvent(key)));
+}
+
+/** Nome dell'evento che avvisa i `useLocalStore` di una chiave (per chi deve accorgersi delle modifiche). */
+export function localStoreEvent(key: string) {
+  return changeEvent(key);
+}
+
+/** Scrive il valore grezzo (già serializzato; `null` = cancella) e avvisa chi usa la chiave. */
+export function setLocalStoreRaw(key: string, raw: string | null, backend: StoreBackend = "local") {
+  registry.delete(key);
+  try {
+    const storage = storageFor(backend);
+    if (raw === null) storage?.removeItem(key);
+    else storage?.setItem(key, raw);
+  } catch {
+    // storage non disponibile: resta solo l'avviso
+  }
+  window.dispatchEvent(new Event(changeEvent(key)));
+}

@@ -1,13 +1,15 @@
+import { Skeleton } from "@/components/ds/Progress";
+import { ReviewPageHeader } from "@/components/menu/ReviewPageHeader";
+
+/** Fuori dalla cornice come la pagina: stessa testata ferma e schede compatte */
 export default function RecensisciLoading() {
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="text-center space-y-2">
-        <div className="mx-auto h-8 w-64 rounded-xl bg-white/20 animate-pulse" />
-        <div className="mx-auto h-4 w-72 rounded-lg bg-white/10 animate-pulse" />
-      </div>
-      <div className="space-y-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="h-32 rounded-2xl bg-white/15 animate-pulse" />
+    <div className="ds min-h-dvh bg-blu-50" aria-busy>
+      <ReviewPageHeader skeleton />
+      <div className="mx-auto flex w-full max-w-xl flex-col gap-2.5 px-4 pt-4">
+        <Skeleton className="h-[4.5rem] rounded-card" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-[7.5rem] rounded-card" />
         ))}
       </div>
     </div>

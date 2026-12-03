@@ -136,6 +136,8 @@ export interface MenuSummary {
   avgRating: number | null;
   _count: { reviews: number; recipes: number };
   previewPhotos: string[];
+  /** nomi delle prime ricette del menù, in ordine (card 8.5 «menù stampato») */
+  previewNames: string[];
 }
 
 /** Voce di costo generica di un menù ("altri costi"). */
@@ -196,3 +198,56 @@ export function formatMinutes(mins: number | null): string {
   return m > 0 ? `${h}h ${m}min` : `${h}h`;
 }
 
+
+// ---------------------------------------------------------------------------
+// Ricerca globale (overlay «Cerca»): indice compatto scaricato una volta e interrogato nel browser.
+// Contiene solo ciò che chi cerca può vedere (visitatore: solo ricette e menù pronti).
+// ---------------------------------------------------------------------------
+export interface SearchIndexRecipe {
+  id: number;
+  name: string;
+  photo: string | null;
+  /** prep + cook in minuti; 0 = non indicato */
+  time: number;
+  servings: number | null;
+  servingsUnit: string | null;
+  published: boolean;
+  avgRating: number | null;
+  reviews: number;
+  categories: { name: string; color: string }[];
+  tags: string[];
+  /** Nomi degli ingredienti, nell'ordine della ricetta */
+  ingredients: string[];
+  /** Quantità e unità di ogni ingrediente (stesso ordine di `ingredients`); null = non indicata/q.b. */
+  amounts: [number | null, string | null][];
+  steps: number;
+  /** Testo dei passi e note, uno per riga (si cerca anche qui) */
+  text: string;
+  /** Cotture registrate (`Recipe.cookCount`) */
+  cooks: number;
+}
+
+export interface SearchIndexMenu {
+  id: number;
+  name: string;
+  description: string | null;
+  date: string | null;
+  servingTime: string | null;
+  people: number | null;
+  /** Foto del menù o, in mancanza, della prima ricetta con foto */
+  photo: string | null;
+  published: boolean;
+  avgRating: number | null;
+  reviews: number;
+  /** Ricette con scheda (id in `recipes`), in ordine */
+  recipeIds: number[];
+  /** Ricette «veloci» (solo nome, senza scheda) */
+  quickRecipes: string[];
+}
+
+export interface SearchIndex {
+  recipes: SearchIndexRecipe[];
+  menus: SearchIndexMenu[];
+  /** Ingredienti esclusi dalle statistiche (IngredientMaster.excludedFromStats), già normalizzati */
+  excluded: string[];
+}

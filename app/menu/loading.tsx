@@ -1,18 +1,30 @@
-import { MenuCardSkeleton } from "@/components/menu/MenuCardSkeleton";
+import { ListSkeleton } from "@/components/ui/ListSkeleton";
+import { Skeleton } from "@/components/ds/Progress";
+import { PageLoader } from "@/components/brand/An10Loader";
 
+/** Caricamento della lista menù: testata, scheda del prossimo menù, ricerca con i filtri, riga del totale e una pagina di card 8.5. */
 export default function MenuLoading() {
   return (
-    <div className="mx-auto max-w-7xl space-y-8">
-      <div className="text-center space-y-2">
-        <div className="mx-auto h-6 w-24 rounded-full bg-white/20 animate-pulse" />
-        <div className="mx-auto h-8 w-48 rounded-xl bg-white/20 animate-pulse" />
-        <div className="mx-auto h-4 w-64 rounded-xl bg-white/10 animate-pulse" />
+    <>
+      <PageLoader />
+      <div className="flex flex-col gap-4" aria-busy>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-7 w-32" />
+          <Skeleton className="h-3.5 w-40" />
+        </div>
+        <Skeleton className="h-48 rounded-card bg-blu-150" />
+        {/* ricerca + «Ordina e filtra» (stretto) o visibilità e ordinamento (da 860px), come MenuGrid */}
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-(--h-field) flex-1" />
+          <Skeleton className="size-(--h-btn) rounded-ctl @min-[860px]:hidden" />
+          <div aria-hidden className="hidden gap-2 @min-[860px]:flex">
+            <Skeleton className="h-(--h-btn) w-44" />
+            <Skeleton className="h-(--h-btn) w-(--h-btn)" />
+          </div>
+        </div>
+        {/* stesse scelte della lista vera (griglia/lista, card per riga) */}
+        <ListSkeleton list="menus" />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <MenuCardSkeleton key={i} index={i} />
-        ))}
-      </div>
-    </div>
+    </>
   );
 }

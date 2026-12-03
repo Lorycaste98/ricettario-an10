@@ -1,21 +1,20 @@
 "use client";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
+import { clsx } from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellRing, Check, ChevronLeft, CookingPot, PartyPopper, Scale, Sun, Timer, X } from "lucide-react";
+import { Check, ChevronLeft, PartyPopper, Scale, X } from "lucide-react";
 import {
   finishRecipe,
-  finishedCount,
-  formatCountdown,
+  groupByMenu,
+  removeMenu,
   isTimerStep,
-  remainingMs,
   removeRecipe,
   requestNotificationPermission,
   useCookingScheduler,
   useCookingSession,
   useKeepAwake,
-  useNow,
   useOpenCookingDockListener,
   wakeLockSupported,
   type CookingRecipe,
@@ -23,23 +22,29 @@ import {
 } from "@/lib/cooking-session";
 import { useRecipeProgress } from "@/lib/recipe-progress";
 import { useAuth } from "@/components/AuthProvider";
-import { formatMinutes, STEP_KIND_LABEL, type StepKind } from "@/lib/types";
+import { formatMinutes, toStepKind } from "@/lib/types";
 import { Modal, ConfirmModal } from "@/components/ui/Modal";
 import { StepTimer } from "@/components/cooking/StepTimer";
+import { CurrentStep } from "@/components/cooking/CurrentStep";
+import { An10Logo } from "@/components/brand/An10Logo";
+import { Button, IconButton } from "@/components/ds/Button";
+import { Switch } from "@/components/ds/Controls";
+import { StepNumber, StepProgress } from "@/components/ds/Progress";
+import { StepKindTag, Tag } from "@/components/ds/Tag";
+import { TimerAlert } from "@/components/ds/Feedback";
+import { categoryInk } from "@/components/recipe/CardCategory";
+import { ClocheIcon } from "@/components/icons";
+import { buttonClasses } from "@/components/ds/button-classes";
 
 /**
- * «Sto cucinando»: bottone flottante globale (montato una volta in app/layout.tsx)
- * + dialog con una card per ricetta in corso. Monta anche lo scheduler dei timer
+ * «Sto cucinando»: pannello (dialog) con una card per ricetta in corso, montato una volta in
+ * app/layout.tsx. Si apre dalla fila / mini-barra della cornice (`components/shell/CookingBar.tsx`)
+ * e dal bottone pentola delle card, tutti via `openCookingDock()`. Monta anche lo scheduler dei timer
  * (`useCookingScheduler`): scadenze, suono e notifiche passano tutti da qui.
  */
 
-// Stesso "vetro chiaro" leggibile delle card della modalità cucina
-const cardCls = "min-w-0 rounded-2xl border border-white/60 bg-white/75 backdrop-blur-md p-3.5 sm:p-4 shadow-sm";
-
-const KIND_BADGE: Partial<Record<StepKind, string>> = {
-  COOK: "bg-red-100 text-red-700",
-  WAIT: "bg-amber-100 text-amber-700",
-};
+// Card ricetta del pannello (restyle fase 4): stessa scheda bianca della modalità cucina
+const cardCls = "flex min-w-0 shrink-0 flex-col gap-3 overflow-hidden rounded-card border border-blu-150 bg-white p-[0.875em]";
 
 const noopSubscribe = () => () => {};
 
@@ -64,57 +69,37 @@ export function CookingDock() {
   // Apertura da fuori (es. bottone pentola sulle card delle liste)
   useOpenCookingDockListener(useCallback(() => setOpen(true), []));
   const count = session.recipes.length;
-
-  const running = session.timers.filter((t) => t.status === "running" && t.endsAt !== null);
-  const nearest = running.reduce<CookingTimer | null>(
-    (min, t) => (min === null || (t.endsAt ?? 0) < (min.endsAt ?? 0) ? t : min),
-    null
-  );
-  const now = useNow(nearest !== null);
-  const finished = finishedCount(session);
+  // Lista svuotata dal pannello stesso (Togli / Finito): il pannello sparisce e va anche chiuso,
+  // altrimenti alla prossima ricetta aggiunta (dalle card) si riaprirebbe da solo.
+  if (open && session.hydrated && count === 0) setOpen(false);
 
   if (!session.hydrated || session.recipes.length === 0) return null;
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`Sto cucinando: ${session.recipes.length} ricette${finished ? `, ${finished} timer finiti` : ""}`}
-        className="fixed right-4 z-40 flex items-center gap-2 rounded-full bg-orange-500 py-2.5 pl-3 pr-3.5 text-white shadow-lg shadow-orange-900/30 ring-1 ring-white/40 transition-colors hover:bg-orange-600 active:bg-orange-700"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
-      >
-        <span className="relative">
-          <CookingPot size={22} />
-          {finished > 0 && (
-            <span className="absolute -top-2 -right-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white shadow ring-2 ring-orange-500">
-              {finished > 99 ? "99+" : finished}
-            </span>
-          )}
-        </span>
-        {/* Numero di ricette in lista */}
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-bold tabular-nums text-orange-600">
-          {count}
-        </span>
-        {nearest ? (
-          <span className="text-xs font-semibold tabular-nums">{formatCountdown(remainingMs(nearest, now))}</span>
-        ) : (
-          <span className="hidden text-xs font-semibold sm:inline">Sto cucinando</span>
-        )}
-      </button>
-
-      <Modal open={open} onClose={() => setOpen(false)} title={`Sto cucinando (${count})`} size="md" bodyClassName="space-y-3">
+      <Modal open={open} onClose={() => setOpen(false)} title={`Sto cucinando · ${count}`} size="md" bodyClassName="flex flex-col gap-3 bg-blu-50">
         <FinishedTimers timers={session.timers.filter((t) => t.status === "done")} />
-        {[...session.recipes]
-          .sort((a, b) => a.addedAt - b.addedAt)
-          .map((r) => (
+        {groupByMenu(session.recipes).map((g) => {
+          const cards = g.recipes.map((r) => (
             <CookingRecipeCard
               key={r.recipeId}
               recipe={r}
               timers={session.timers.filter((t) => t.recipeId === r.recipeId)}
               onNavigate={() => setOpen(false)}
             />
-          ))}
+          ));
+          if (!g.menu) return cards;
+          return (
+            <MenuGroup
+              key={`menu-${g.menu.id}`}
+              menu={g.menu}
+              hasTimers={session.timers.some((t) => t.status !== "done" && g.recipes.some((r) => r.recipeId === t.recipeId))}
+              onNavigate={() => setOpen(false)}
+            >
+              {cards}
+            </MenuGroup>
+          );
+        })}
         <KeepAwakeToggle />
         <NotificationHint />
       </Modal>
@@ -122,21 +107,62 @@ export function CookingDock() {
   );
 }
 
+/** Ricette di un menù (modalità cucina): testata col nome, link alla modalità cucina e «Togli il menù» */
+function MenuGroup({
+  menu,
+  hasTimers,
+  onNavigate,
+  children,
+}: {
+  menu: { id: number; name: string };
+  hasTimers: boolean;
+  onNavigate: () => void;
+  children: React.ReactNode;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <section aria-label={`Menù ${menu.name}`} className="flex flex-col gap-2 rounded-card bg-blu-100 p-2">
+      <div className="flex items-start gap-2 px-1 pt-0.5">
+        <ClocheIcon className="mt-0.5 size-5 shrink-0 text-blu-800" aria-hidden />
+        <div className="flex min-w-0 flex-1 flex-col items-start">
+          <h3 className="line-clamp-2 leading-tight font-bold">{menu.name}</h3>
+          <Link href={`/menu/${menu.id}/cucina`} onClick={onNavigate} className={clsx(buttonClasses("ghost", "sm"), "-ml-2")}>
+            Apri la modalità cucina
+          </Link>
+        </div>
+        <IconButton size="row" tone="danger" label="Togli il menù" onClick={() => (hasTimers ? setConfirm(true) : removeMenu(menu.id))}>
+          <X />
+        </IconButton>
+      </div>
+      {children}
+      <ConfirmModal
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        onConfirm={() => {
+          setConfirm(false);
+          removeMenu(menu.id);
+        }}
+        title="Togliere il menù?"
+        message={`Le ricette di «${menu.name}» escono da «Sto cucinando» e i loro timer attivi vengono annullati.`}
+        confirmLabel="Togli"
+      />
+    </section>
+  );
+}
+
+/** Timer scaduti in cima al pannello: 10.5, giallo pieno (si vede da lontano) */
 function FinishedTimers({ timers }: { timers: CookingTimer[] }) {
   if (timers.length === 0) return null;
   return (
-    <section className="rounded-2xl border border-rose-200 bg-rose-50/90 p-3 shadow-sm">
-      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-rose-800">
-        <BellRing size={15} /> Timer finiti
-      </h3>
-      <ul className="space-y-2">
-        {timers.map((t) => (
-          <li key={`${t.recipeId}-${t.stepIndex}`} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 text-sm text-rose-900">{t.label}</span>
-            <StepTimer recipeId={t.recipeId} stepIndex={t.stepIndex} mins={Math.round(t.durationMs / 60_000)} />
-          </li>
-        ))}
-      </ul>
+    <section aria-label="Timer finiti" className="flex flex-col gap-2">
+      {timers.map((t) => (
+        <TimerAlert
+          key={`${t.recipeId}-${t.stepIndex}`}
+          title="Timer finito"
+          detail={t.label}
+          action={<StepTimer recipeId={t.recipeId} stepIndex={t.stepIndex} mins={Math.round(t.durationMs / 60_000)} />}
+        />
+      ))}
     </section>
   );
 }
@@ -145,33 +171,75 @@ function NotificationHint() {
   const [perm, ask] = useNotificationPermission();
   if (perm !== "default") return null;
   return (
-    <p className="pt-1 text-xs text-sky-700">
-      <button type="button" onClick={ask} className="font-semibold text-orange-600 underline underline-offset-2 hover:text-orange-700">
-        Attiva notifiche
-      </button>{" "}
-      per essere avvisato quando un timer finisce mentre usi un&apos;altra scheda o finestra. A telefono bloccato non arrivano: per questo, mentre un timer corre, lo schermo resta acceso.
-    </p>
+    <div className="flex flex-col items-start gap-2 rounded-ctl bg-blu-100 px-3 py-2.5 text-[0.8125rem] text-grigio">
+      <p>
+        Le notifiche avvisano quando un timer finisce mentre usi un&apos;altra scheda o finestra. A telefono bloccato non
+        arrivano: per questo, mentre un timer corre, lo schermo resta acceso.
+      </p>
+      <Button size="sm" variant="secondary" onClick={ask}>
+        Attiva le notifiche
+      </Button>
+    </div>
   );
 }
 
-/** Interruttore «schermo acceso durante i timer» (solo dove il browser supporta Wake Lock). */
+/** Interruttore «schermo acceso durante i timer» (4.13: impostazione del dispositivo), solo dove c'è Wake Lock. */
 function KeepAwakeToggle() {
   const [keepAwake, setKeepAwake] = useKeepAwake();
   const supported = useSyncExternalStore(noopSubscribe, wakeLockSupported, () => false);
   if (!supported) return null;
   return (
-    <label className="flex cursor-pointer items-start gap-2 pt-1 text-xs text-sky-800">
-      <input
-        type="checkbox"
-        checked={keepAwake}
-        onChange={(e) => setKeepAwake(e.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500"
-      />
-      <span>
-        <Sun size={12} className="mr-1 inline-block align-text-bottom text-orange-500" />
-        Tieni lo schermo acceso mentre un timer è in corso, così suona anche se non tocchi il telefono.
-      </span>
-    </label>
+    <div className="flex items-center justify-between gap-3 border-t border-blu-150 pt-3">
+      <p className="text-[0.8125rem] text-grigio">Schermo acceso mentre un timer è in corso, così suona anche se non tocchi il telefono.</p>
+      <Switch checked={keepAwake} onChange={setKeepAwake} label="Schermo acceso" hideLabel />
+    </div>
+  );
+}
+
+/** Fondo della testata: colore della categoria; con più categorie un gradiente fra i loro colori (in oklch). */
+function headerBackground(cats: { color: string }[]): string {
+  const tints = cats.slice(0, 4).map((c) => `color-mix(in oklch, ${c.color} 30%, white)`);
+  return tints.length > 1 ? `linear-gradient(100deg in oklch, ${tints.join(", ")})` : tints[0];
+}
+
+const NEXT_PREVIEW = 2;
+
+/**
+ * «Poi»: i prossimi passi in una riga ciascuno (testo troncato). Il tap su una riga
+ * mostra il testo completo sotto, senza aprire altri dialog. Nessun «Fatto» qui:
+ * non deve sembrare un passo da spuntare.
+ */
+function NextSteps({ steps, from }: { steps: CookingRecipe["steps"]; from: number }) {
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const next = steps.slice(from, from + NEXT_PREVIEW);
+  if (next.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-xs font-bold tracking-[0.08em] text-grigio uppercase">Poi</p>
+      <ul className="flex flex-col">
+        {next.map((s, i) => {
+          const idx = from + i;
+          const open = expanded === idx;
+          const kind = toStepKind(s.kind);
+          return (
+            <li key={idx}>
+              <button
+                type="button"
+                onClick={() => setExpanded(open ? null : idx)}
+                aria-expanded={open}
+                className="flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-ctl px-1 py-1 text-left text-[0.875rem] hover:bg-blu-100"
+              >
+                <StepNumber n={idx + 1} state="todo" />
+                <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <span className={open ? "whitespace-pre-line" : "w-full truncate"}>{s.text}</span>
+                  {(kind !== "PREP" || s.mins) && <StepKindTag kind={kind} duration={s.mins ? formatMinutes(s.mins) : undefined} />}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -226,137 +294,119 @@ function CookingRecipeCard({
     if (isAdmin) router.refresh(); // contatore cotture sulla pagina ricetta, se aperta
   };
 
+  const cat = recipe.categories?.[0];
   return (
     <article className={cardCls}>
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-sky-100">
+      {/* Testata colorata: colore della categoria (gradiente se sono più d'una) (fondo tinto, testo scurito), foto, nome, categorie e tag */}
+      <header
+        className={clsx("-mx-[0.875em] -mt-[0.875em] flex items-center gap-3 rounded-t-[inherit] border-b px-[0.875em] py-3", !cat && "border-blu-150 bg-blu-100")}
+        style={
+          cat
+            ? { background: headerBackground(recipe.categories ?? []), borderColor: `color-mix(in oklch, ${cat.color} 45%, white)`, color: categoryInk(cat.color) }
+            : undefined
+        }
+      >
+        <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-ctl bg-white text-blu-600 shadow-sm">
           {recipe.photo ? (
-            <Image src={recipe.photo} alt="" fill sizes="44px" className="object-cover" />
+            <Image src={recipe.photo} alt="" fill sizes="56px" className="object-cover" />
           ) : (
-            <span className="flex h-full w-full items-center justify-center text-sky-500">
-              <CookingPot size={18} />
-            </span>
+            <An10Logo variant="simbolo" title="" className="w-1/2" />
           )}
-        </div>
-        <div className="min-w-0 flex-1">
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Link
             href={`/ricette/${recipeId}`}
             onClick={onNavigate}
-            className="block truncate text-sm font-semibold text-sky-950 hover:text-orange-600"
+            className="line-clamp-2 text-(length:--fs-sec) leading-tight font-bold text-blu-950 hover:underline"
           >
             {recipe.name}
           </Link>
-          {scaleFactor && (
-            <span
-              title="Quantità ricalcolate sul dettaglio ricetta"
-              className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-700"
-            >
-              <Scale size={10} /> dosi ×{Math.round(scaleFactor * 100) / 100}
+          {((recipe.categories?.length ?? 0) > 0 || (recipe.tags?.length ?? 0) > 0) && (
+            <span className="flex flex-wrap items-center gap-1 text-[0.75rem] leading-tight">
+              {recipe.categories?.map((c) => (
+                <span key={c.name} className="rounded-[0.375rem] bg-white px-[0.5em] py-[0.15em] font-bold" style={{ color: categoryInk(c.color) }}>
+                  {c.name}
+                </span>
+              ))}
+              {recipe.tags?.slice(0, 4).map((t) => (
+                <span key={t} className="font-semibold">
+                  #{t}
+                </span>
+              ))}
             </span>
           )}
-          {steps.length > 0 && (
-            <div className="mt-1 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-sky-100">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-orange-400 to-orange-500 transition-all duration-500"
-                  style={{ width: `${(done.size / steps.length) * 100}%` }}
-                />
-              </div>
-              <span className="shrink-0 text-[11px] font-medium tabular-nums text-sky-700">
-                {allDone ? `${steps.length}/${steps.length}` : `passo ${current + 1} di ${steps.length}`}
-              </span>
-            </div>
-          )}
         </div>
-        <button
-          type="button"
-          onClick={remove}
-          aria-label="Togli dalla lista"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/60 bg-white/70 text-rose-500 shadow-sm hover:bg-white"
-        >
-          <X size={14} />
-        </button>
-      </div>
+        <IconButton size="row" tone="danger" label="Togli dalla lista" onClick={remove}>
+          <X />
+        </IconButton>
+      </header>
 
-      {/* Riquadro passo */}
+      {(steps.length > 0 || scaleFactor) && (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-(length:--fs-meta) text-grigio">
+          {steps.length > 0 && (
+            <span className="tabular">{allDone ? "Tutti i passi fatti" : `Passo ${current + 1} di ${steps.length}`}</span>
+          )}
+          {scaleFactor && (
+            <Tag tone="scale" icon={<Scale />} title="Quantità ricalcolate sul dettaglio ricetta">
+              dosi ×{Math.round(scaleFactor * 100) / 100}
+            </Tag>
+          )}
+        </span>
+      )}
+
+      {steps.length > 0 && <StepProgress total={steps.length} done={done.size} current={current >= 0 ? current : undefined} />}
+
       {steps.length === 0 ? (
-        <p className="mt-3 rounded-xl border border-dashed border-sky-200 bg-white/60 px-3 py-2.5 text-sm text-sky-700">
+        <p className="rounded-card border border-dashed border-blu-200 bg-blu-50 px-3 py-2.5 text-[0.875rem] text-grigio">
           Nessuna procedura da seguire.
         </p>
       ) : allDone ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-green-300/60 bg-green-50/90 px-3 py-2.5">
-          <PartyPopper size={18} className="text-green-600" />
-          <p className="flex-1 text-sm font-semibold text-green-900">Ricetta completata</p>
-          <button
-            type="button"
-            onClick={finish}
-            disabled={finishing}
-            className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-600 disabled:opacity-50"
-          >
-            <Check size={13} /> {finishing ? "…" : "Finito e rimuovi"}
-          </button>
-          {finishError && (
-            <p className="w-full text-xs text-rose-700">Non sono riuscito a registrare la cottura, riprova.</p>
-          )}
+        <div className="flex flex-wrap items-center gap-3 rounded-card border border-verde-200 bg-verde-50 p-[0.875em]">
+          <PartyPopper className="size-6 shrink-0 text-verde" aria-hidden />
+          <p className="min-w-0 flex-1 font-bold">Ricetta completata</p>
+          <Button icon={<Check />} onClick={() => void finish()} loading={finishing}>
+            Finito e rimuovi
+          </Button>
+          {finishError && <p className="w-full text-xs text-rosa">Non sono riuscito a registrare la cottura, riprova.</p>}
         </div>
       ) : (
         step && (
-          <div className="mt-3 rounded-xl border border-white/70 bg-white/70 px-3 py-2.5">
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white">
-                {current + 1}
-              </span>
-              {KIND_BADGE[step.kind] && (
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${KIND_BADGE[step.kind]}`}>
-                  {STEP_KIND_LABEL[step.kind]}
+          <CurrentStep
+            size="xs"
+            n={current + 1}
+            kind={toStepKind(step.kind)}
+            mins={step.mins}
+            text={step.text}
+            actions={
+              <>
+                {isTimerStep(step) && step.mins && <StepTimer recipeId={recipeId} stepIndex={current} mins={step.mins} />}
+                <span className="ml-auto flex gap-2">
+                  <Button variant="secondary" icon={<ChevronLeft />} onClick={back} disabled={lastDone === undefined} aria-label="Indietro di un passo">
+                    <span className="hidden min-[420px]:inline">Indietro</span>
+                  </Button>
+                  <Button icon={<Check />} onClick={markDone}>
+                    Fatto
+                  </Button>
                 </span>
-              )}
-              {step.mins ? (
-                <span className="inline-flex items-center gap-1 text-sky-700">
-                  <Timer size={12} /> {formatMinutes(step.mins)}
-                </span>
-              ) : null}
-            </div>
-            <p className="text-sm leading-relaxed text-sky-900">{step.text}</p>
-            {isTimerStep(step) && step.mins && (
-              <StepTimer recipeId={recipeId} stepIndex={current} mins={step.mins} className="mt-2" />
-            )}
-          </div>
+              </>
+            }
+          />
         )
       )}
 
-      {/* Timer di altri passi */}
+      {/* Anteprima dei prossimi passi: solo lettura, si avanza sempre dal passo corrente */}
+      {step && <NextSteps steps={steps} from={current + 1} />}
+
+      {/* Timer di altri passi ancora vivi */}
       {otherTimers.length > 0 && (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="flex flex-col gap-1.5">
           {otherTimers.map((t) => (
-            <li key={t.stepIndex} className="flex flex-wrap items-center justify-between gap-2 text-xs text-sky-800">
-              <span>Passo {t.stepIndex + 1}</span>
+            <li key={t.stepIndex} className="flex flex-wrap items-center justify-between gap-2 text-[0.875rem]">
+              <span className="text-grigio">Passo {t.stepIndex + 1}</span>
               <StepTimer recipeId={recipeId} stepIndex={t.stepIndex} mins={Math.round(t.durationMs / 60_000)} />
             </li>
           ))}
         </ul>
-      )}
-
-      {/* Azioni */}
-      {steps.length > 0 && !allDone && (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={back}
-            disabled={lastDone === undefined}
-            className="inline-flex items-center gap-1 rounded-lg border border-white/50 bg-white/70 px-3 py-1.5 text-xs font-medium text-sky-900 backdrop-blur-sm hover:bg-white/90 disabled:opacity-40"
-          >
-            <ChevronLeft size={14} /> Indietro
-          </button>
-          <button
-            type="button"
-            onClick={markDone}
-            className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-600"
-          >
-            <Check size={14} /> Fatto
-          </button>
-        </div>
       )}
 
       <ConfirmModal

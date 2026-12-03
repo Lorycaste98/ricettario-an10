@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useImperativeHandle, useState, type Ref } from "react";
+import { clsx } from "clsx";
+import { headerIconCls } from "@/components/ds/button-classes";
 import { FileDown, Loader2 } from "lucide-react";
 import type { StepIngredientLink } from "@/lib/step-ingredients";
 
@@ -16,8 +18,21 @@ export interface RecipePdfData {
   categories: { name: string; color: string }[];
   tags: { name: string }[];
   /** `id` serve solo a risolvere i legami `steps[].stepIngredients` */
-  ingredients: { id?: number; name: string; qty: number | null; unit: string | null; description: string | null; optional?: boolean; section?: string | null }[];
-  steps: { text: string; mins: number | null; kind?: string; stepIngredients?: StepIngredientLink[] }[];
+  ingredients: {
+    id?: number;
+    name: string;
+    qty: number | null;
+    unit: string | null;
+    description: string | null;
+    optional?: boolean;
+    section?: string | null;
+  }[];
+  steps: {
+    text: string;
+    mins: number | null;
+    kind?: string;
+    stepIngredients?: StepIngredientLink[];
+  }[];
 }
 
 /** Formati che `@react-pdf/renderer` sa disegnare: tutto il resto fa fallire l'intero PDF. */
@@ -69,12 +84,50 @@ export async function urlToDataUrl(url: string): Promise<string | undefined> {
   }
 }
 
+/**
+ * Logo AN10 orizzontale (blu, o bianco per i fondi colorati) per i PDF, come PNG; `tint` lo
+ * ricolora (il blu del file è un solo colore, le maschere sono in bianco e nero). Il file SVG ha i ritagli
+ * come maschere, che react-pdf non disegna: lo rasterizza il browser su un canvas (3× la misura
+ * di stampa, per restare nitido). Se qualcosa va storto il PDF esce senza logo.
+ */
+export async function logoPngDataUrl(color: "blu" | "bianco" = "blu", tint?: string): Promise<string | undefined> {
+  let objectUrl: string | undefined;
+  try {
+    // Misure esplicite: senza width/height alcuni browser (Firefox) non disegnano l'SVG sul canvas
+    const svg = (
+      await (await fetch(`/brand/an10-orizzontale-${color}.svg`)).text()
+    )
+      .replace("<svg ", '<svg width="720" height="236" ')
+      // `tint`: il logo blu ridisegnato in un altro colore (cartoncino ospiti a tema)
+      .replace(/#0A7EA4/gi, tint ?? "#0A7EA4");
+    objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    const img = new window.Image();
+    img.src = objectUrl;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 236;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  } catch {
+    return undefined;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export function safeFileName(name: string, fallback = "ricetta"): string {
   const cleaned = name.replace(/[^\p{L}\p{N} _-]/gu, "").trim();
   return (cleaned || fallback).slice(0, 80);
 }
 
-export function RecipePdfButton({ recipe, overlay = false }: { recipe: RecipePdfData; overlay?: boolean }) {
+/** Bottone tondo con sola icona (tavola 3.10) nella testata del dettaglio ricetta */
+/** Comando del bottone dall'esterno (voce «Esporta in PDF» del menù «⋯» 3.14 nella testata). */
+export type PdfButtonHandle = { start: () => void };
+
+export function RecipePdfButton({ recipe, ref, className }: { recipe: RecipePdfData; ref?: Ref<PdfButtonHandle>; className?: string }) {
   const [loading, setLoading] = useState(false);
 
   const handleExport = async () => {
@@ -88,10 +141,14 @@ export function RecipePdfButton({ recipe, overlay = false }: { recipe: RecipePdf
       ]);
       const [photoData, logoData] = await Promise.all([
         recipe.photo ? urlToDataUrl(recipe.photo) : Promise.resolve(undefined),
-        urlToDataUrl("/apple-icon.png"),
+        logoPngDataUrl(),
       ]);
       const blob = await pdf(
-        <RecipePdfDocument recipe={recipe} photoData={photoData} logoData={logoData} />
+        <RecipePdfDocument
+          recipe={recipe}
+          photoData={photoData}
+          logoData={logoData}
+        />,
       ).toBlob();
 
       const url = URL.createObjectURL(blob);
@@ -109,35 +166,24 @@ export function RecipePdfButton({ recipe, overlay = false }: { recipe: RecipePdf
     }
   };
 
-  // Badge in sovrimpressione sulla foto: vetro scuro, icona sempre + "PDF" da desktop
-  if (overlay) {
-    return (
-      <button
-        onClick={handleExport}
-        disabled={loading}
-        title="Esporta in PDF"
-        className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-2 text-xs font-medium text-white shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 disabled:cursor-not-allowed disabled:opacity-60 lg:px-3"
-      >
-        {loading ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />}
-        <span className="hidden lg:inline">{loading ? "PDF…" : "PDF"}</span>
-      </button>
-    );
-  }
+  useImperativeHandle(ref, () => ({ start: () => void handleExport() }));
 
   return (
     <button
+      type="button"
       onClick={handleExport}
       disabled={loading}
-      className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/40 bg-white/60 px-4 py-2 text-sm font-medium text-sky-900 backdrop-blur-sm transition-colors hover:bg-white/80 disabled:cursor-not-allowed disabled:opacity-60"
+      aria-label="Esporta in PDF"
+      title="Esporta in PDF"
+      className={clsx(headerIconCls, className)}
     >
       {loading ? (
-        <>
-          <Loader2 size={15} className="animate-spin" /> Generazione PDF…
-        </>
+        <Loader2
+          
+          className="animate-spin motion-reduce:animate-none"
+        />
       ) : (
-        <>
-          <FileDown size={15} /> Esporta in PDF
-        </>
+        <FileDown />
       )}
     </button>
   );

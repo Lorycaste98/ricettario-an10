@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { toStepKind, type StepKind } from "@/lib/types";
+import { KEEP_AWAKE_KEY } from "@/lib/preferences";
 import { useLocalStore } from "@/lib/local-store";
 
 /**
@@ -9,7 +10,7 @@ import { useLocalStore } from "@/lib/local-store";
  * visitatori, sincronizzato fra schede via evento `storage`.
  *
  * Store module-level con `useSyncExternalStore` (stesso pattern di
- * `lib/favorites.ts`): badge Navbar/bottone flottante, pannello e pagina
+ * `lib/favorites.ts`): badge della navigazione, fila/mini-barra «Sto cucinando», pannello e pagina
  * ricetta leggono lo stesso stato senza provider.
  *
  * - La ricetta porta con sé uno **snapshot dei passi** (testo/minuti/tipo): il
@@ -44,6 +45,14 @@ export interface CookingRecipe {
   recipeId: number;
   name: string;
   photo: string | null;
+  /** Categorie (nome + colore) e tag, per la testata della card nel pannello. Assenti negli snapshot vecchi. */
+  categories?: { name: string; color: string }[];
+  tags?: string[];
+  /**
+   * Menù da cui è partita (modalità cucina del menù): nella fila e nel pannello le ricette dello
+   * stesso menù stanno insieme. Nullo/assente = ricetta cucinata da sola.
+   */
+  menu?: { id: number; name: string } | null;
   steps: CookingStep[];
   addedAt: number;
   /** null = quantità originali */
@@ -108,6 +117,17 @@ function parseState(raw: string | null): CookingState {
         recipeId: r.recipeId as number,
         name: r.name as string,
         photo: typeof r.photo === "string" ? r.photo : null,
+        categories: Array.isArray(r.categories)
+          ? r.categories
+              .filter(isObj)
+              .filter((c) => typeof c.name === "string" && typeof c.color === "string")
+              .map((c) => ({ name: c.name as string, color: c.color as string }))
+          : [],
+        tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === "string") : [],
+        menu:
+          isObj(r.menu) && typeof r.menu.id === "number" && typeof r.menu.name === "string"
+            ? { id: r.menu.id, name: r.menu.name }
+            : null,
         steps: (r.steps as unknown[]).filter(isObj).map((s) => ({
           text: typeof s.text === "string" ? s.text : "",
           mins: typeof s.mins === "number" ? s.mins : null,
@@ -284,6 +304,10 @@ export function addRecipe(r: CookingRecipeInput, scale?: CookingScale | null) {
     recipeId: r.recipeId,
     name: r.name,
     photo: r.photo,
+    categories: r.categories ?? existing?.categories ?? [],
+    tags: r.tags ?? existing?.tags ?? [],
+    // la visita del dettaglio (che non sa del menù) non la stacca dal menù
+    menu: r.menu ?? existing?.menu ?? null,
     steps,
     addedAt: existing?.addedAt ?? Date.now(),
     scale: existing ? existing.scale : (scale ?? null),
@@ -312,6 +336,39 @@ export function removeRecipe(recipeId: number) {
     recipes: s.recipes.filter((r) => r.recipeId !== recipeId),
     timers: s.timers.filter((t) => t.recipeId !== recipeId),
   });
+}
+
+/** Toglie tutte le ricette di un menù (e i loro timer): «Togli il menù» nel pannello. */
+export function removeMenu(menuId: number) {
+  const s = current();
+  const ids = new Set(s.recipes.filter((r) => r.menu?.id === menuId).map((r) => r.recipeId));
+  commit({
+    recipes: s.recipes.filter((r) => !ids.has(r.recipeId)),
+    timers: s.timers.filter((t) => !ids.has(t.recipeId)),
+  });
+}
+
+/**
+ * Ricette in corso raggruppate per menù, nell'ordine d'ingresso: un gruppo per menù (dove entra la
+ * sua prima ricetta) e un gruppo «senza menù» per ogni ricetta cucinata da sola.
+ */
+export function groupByMenu(recipes: CookingRecipe[]): { menu: { id: number; name: string } | null; recipes: CookingRecipe[] }[] {
+  const groups: { menu: { id: number; name: string } | null; recipes: CookingRecipe[] }[] = [];
+  const byMenu = new Map<number, CookingRecipe[]>();
+  for (const r of [...recipes].sort((a, b) => a.addedAt - b.addedAt)) {
+    if (!r.menu) {
+      groups.push({ menu: null, recipes: [r] });
+      continue;
+    }
+    const list = byMenu.get(r.menu.id);
+    if (list) list.push(r);
+    else {
+      const fresh = [r];
+      byMenu.set(r.menu.id, fresh);
+      groups.push({ menu: r.menu, recipes: fresh });
+    }
+  }
+  return groups;
 }
 
 /** Salva il riproporzionamento di una ricetta in lista (fattore 1 = quantità originali). */
@@ -518,7 +575,6 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
 
 // ── Schermo acceso durante i timer ──────────────────────────────────────────
 
-const KEEP_AWAKE_KEY = "ricettario:cooking-keep-awake";
 
 /** Preferenza del dispositivo: tenere lo schermo acceso mentre un timer corre (default sì). */
 export function useKeepAwake() {
@@ -583,6 +639,8 @@ interface RecipeDetailPayload {
   name: string;
   photo?: string | null;
   photos?: { url: string }[];
+  categories?: { name: string; color: string }[];
+  tags?: { name: string }[];
   steps?: { text: string; mins: number | null; kind?: string }[];
 }
 
@@ -601,6 +659,8 @@ export async function addRecipeById(recipeId: number): Promise<boolean> {
       recipeId,
       name: data.name,
       photo: data.photo ?? data.photos?.[0]?.url ?? null,
+      categories: (data.categories ?? []).map((c) => ({ name: c.name, color: c.color })),
+      tags: (data.tags ?? []).map((t) => t.name),
       steps: (data.steps ?? []).map((s) => ({ text: s.text, mins: s.mins, kind: toStepKind(s.kind) })),
     });
     return true;

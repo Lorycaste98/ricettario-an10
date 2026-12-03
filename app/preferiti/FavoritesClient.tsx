@@ -2,12 +2,19 @@
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Heart } from "lucide-react";
+import { EmptyState } from "@/components/ds/Feedback";
 import { RecipeCard } from "@/components/recipe/RecipeCard";
+import { RecipeRow } from "@/components/recipe/RecipeRow";
+import { LIST_LAYOUT } from "@/lib/preferences";
+import { ListSkeleton } from "@/components/ui/ListSkeleton";
+import { CollectionBody, useCollectionView } from "@/components/ui/CollectionView";
 import { useFavorites } from "@/lib/favorites";
 import type { RecipeSummary } from "@/lib/types";
 
 export function FavoritesClient({ recipes }: { recipes: RecipeSummary[] }) {
   const { favorites, hydrated, reconcile } = useFavorites();
+  // stessa vista della libreria (griglia/lista e card per riga condivise)
+  const layout = useCollectionView("recipes");
 
   const validIds = useMemo(() => new Set(recipes.map((r) => r.id)), [recipes]);
 
@@ -23,41 +30,46 @@ export function FavoritesClient({ recipes }: { recipes: RecipeSummary[] }) {
   );
 
   if (!hydrated) {
-    return (
-      <p className="text-center text-sky-100/70 text-sm py-10">Carico i preferiti…</p>
-    );
+    // stessa forma della lista (griglia/lista e card per riga scelte da chi guarda)
+    return <ListSkeleton list="recipes" />;
   }
 
   if (filtered.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-20 text-center">
-        <Heart size={48} className="text-sky-100/40" />
-        <p className="font-medium text-sky-950 [text-shadow:0_1px_3px_rgba(255,255,255,0.6)]">
-          Nessuna ricetta tra i preferiti
-        </p>
-        <p className="text-sm text-sky-200/80 max-w-xs">
-          Tocca il cuore su una ricetta per salvarla qui.
-        </p>
-        <Link
-          href="/ricette"
-          className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 transition-colors"
-        >
-          Sfoglia le ricette
-        </Link>
-      </div>
+      <EmptyState
+        icon={<Heart />}
+        title="Nessuna ricetta tra i preferiti"
+        action={
+          <Link
+            href="/ricette"
+            className="inline-flex h-(--h-sm) items-center rounded-[0.625rem] bg-arancio-pieno px-[0.8em] text-[0.875rem] font-semibold text-white hover:bg-arancio-scuro"
+          >
+            Sfoglia le ricette
+          </Link>
+        }
+      >
+        Tocca il cuore su una ricetta per salvarla qui.
+      </EmptyState>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <p className="text-sm font-medium text-sky-950 [text-shadow:0_1px_3px_rgba(255,255,255,0.6)]">
-        {filtered.length} ricett{filtered.length === 1 ? "a" : "e"} preferit{filtered.length === 1 ? "a" : "e"}
-      </p>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {filtered.map((r) => (
-          <RecipeCard key={r.id} recipe={r} />
-        ))}
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-xs font-semibold tracking-[0.08em] text-grigio uppercase">
+          {filtered.length} ricett{filtered.length === 1 ? "a" : "e"} preferit{filtered.length === 1 ? "a" : "e"}
+        </p>
+        {layout.controls}
       </div>
+      <CollectionBody
+        view={layout.view}
+        gridRef={layout.ref}
+        gridStyle={layout.gridStyle}
+        fallbackCols={LIST_LAYOUT.recipes.fallbackCols}
+        list="stack"
+      >
+        {filtered.map((r) => (layout.view === "list" ? <RecipeRow key={r.id} recipe={r} /> : <RecipeCard key={r.id} recipe={r} />))}
+      </CollectionBody>
     </div>
   );
 }

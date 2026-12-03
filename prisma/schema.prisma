@@ -168,6 +168,7 @@ model Admin {
   recipeProgress RecipeProgress[]
   recipeRatings  RecipeRating[]
   recipeFavorites RecipeFavorite[]
+  preference      AdminPreference?
 }
 
 /** Voto personale dell'admin su una ricetta (uno per account): 1-10 + nota opzionale.
@@ -244,6 +245,8 @@ model Menu {
   published   Boolean      @default(true)
   /** Token segreto per il link pubblico "recensisci le ricette di questo menù" (/recensisci/[token]) */
   reviewToken String       @unique
+  /** Codice corto dei link per gli ospiti (`/o/[code]` = menù, `/v/[code]` = voti): punta allo stesso menù del token. Nullo finché `lib/short-code.ts` non lo assegna */
+  shortCode   String?      @unique
   /** Contatore recensioni anonime di questo menù: alimenta il nickname progressivo "Ospite N" */
   anonymousReviewCount Int @default(0)
   createdAt   DateTime     @default(now())
@@ -258,6 +261,21 @@ model Menu {
   costs         MenuCost[]
   /** Ingredienti "extra" aggiunti a mano alla lista spesa, specifici di questo menù */
   extraItems    MenuExtraItem[]
+  /** Menù da mandare agli ospiti (PDF «Per gli ospiti»): portate, voci a mano, formato */
+  guestCard     MenuGuestCard?
+}
+
+/**
+ * Organizzazione del PDF «Per gli ospiti» di un menù (solo admin): portate con le ricette del
+ * menù e le voci scritte a mano, ricette nascoste, formato della pagina. Forma in
+ * `lib/menu-guest-card.ts`. Tabella a parte (non una colonna di Menu) così, se manca, si rompe
+ * solo questa funzione e non ogni lettura dei menù.
+ */
+model MenuGuestCard {
+  menuId    Int      @id
+  data      Json
+  updatedAt DateTime @updatedAt
+  menu      Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
 }
 
 /** Voce di costo generica di un menù ("altri costi": gas/energia, trasporto, confezionamento…). */
@@ -308,4 +326,24 @@ model MenuReview {
   createdAt DateTime @default(now())
   menuId    Int
   menu      Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
+}
+
+/** Preferenze dell'admin dalla pagina Impostazioni (vista delle liste, ordinamenti, schermo acceso,
+    costi del menù), una riga per account: così valgono su tutti i suoi dispositivi. `data` =
+    { chiave localStorage: valore }, solo le chiavi di `lib/preference-keys.ts`. I visitatori
+    restano su localStorage. */
+model AdminPreference {
+  adminId   Int      @id
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+}
+
+/** Impostazioni del sito decise dall'admin per tutti, una riga per chiave. Oggi solo «card-info»:
+    le informazioni mostrate sulle card delle liste (`lib/card-config.ts`). */
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }

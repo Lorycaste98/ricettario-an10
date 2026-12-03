@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
-import { ChefHat } from "lucide-react";
+import { PageHeader } from "@/components/ds/PageHeader";
+import { PotIcon } from "@/components/icons";
 import { BackLink } from "@/components/ui/BackLink";
 import { CookPlanner } from "@/components/menu/CookPlanner";
 import type { Metadata } from "next";
@@ -45,6 +46,9 @@ export default async function MenuCookModePage({ params }: Params) {
               photo: true,
               cookCount: true,
               quick: true,
+              // per la testata della card in «Sto cucinando»
+              categories: { select: { category: { select: { name: true, color: true } } } },
+              tags: { select: { tag: { select: { name: true } } } },
               prep: true,
               cook: true,
               servings: true,
@@ -76,10 +80,15 @@ export default async function MenuCookModePage({ params }: Params) {
     const base = mr.recipe.servings;
     const factor = mr.servings && base && base > 0 ? mr.servings / base : 1;
     const scale = (qty: number | null) => (qty != null ? Math.round(qty * factor * 100) / 100 : null);
+    const { categories, tags, ...recipe } = mr.recipe;
     return {
-      ...mr.recipe,
-      ingredients: mr.recipe.ingredients.map((i) => ({ ...i, qty: scale(i.qty) })),
-      steps: mr.recipe.steps.map(({ ingredients, ...s }) => ({
+      ...recipe,
+      categories: categories.map((c) => c.category),
+      tags: tags.map((t) => t.tag.name),
+      // porzioni del menù: entrando in «Sto cucinando» la ricetta si porta dietro il ricalcolo
+      scaleFactor: factor,
+      ingredients: recipe.ingredients.map((i) => ({ ...i, qty: scale(i.qty) })),
+      steps: recipe.steps.map(({ ingredients, ...s }) => ({
         ...s,
         // Anche le quantità del singolo passo vanno scalate, non solo i totali:
         // altrimenti il passo dichiara grammi non scalati mentre la lista spesa sì
@@ -92,24 +101,31 @@ export default async function MenuCookModePage({ params }: Params) {
     };
   });
 
-  return (
-    // Stesso ritmo verticale del dettaglio ricetta/menù (back → header → contenuto)
-    <div className="mx-auto max-w-5xl space-y-6 sm:space-y-5">
-      {/* Back: bottone condiviso (BackLink), identico su ricetta/menù/modalità cucina */}
-      <BackLink href={`/menu/${menu.id}`} label={menu.name} />
+  const serveLabel = menu.date
+    ? [
+        new Date(menu.date).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "long" }),
+        menu.servingTime ? `servizio alle ${menu.servingTime}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
 
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-rose-500 text-white shadow-md shadow-orange-500/30">
-          <ChefHat size={20} />
-        </span>
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-sky-50 leading-tight drop-shadow">Modalità cucina</h1>
-          <p className="text-xs text-sky-100">Segui la procedura di ogni ricetta passo dopo passo</p>
-        </div>
-      </div>
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        back={<BackLink href={`/menu/${menu.id}`} label={menu.name} />}
+        thumb={
+          <div className="flex size-full items-center justify-center bg-arancio-50 text-arancio-scuro [&>svg]:size-3/5">
+            <PotIcon />
+          </div>
+        }
+        title="Modalità cucina"
+        meta={[menu.name, serveLabel].filter(Boolean).join(" · ")}
+      />
 
       <CookPlanner
         menuId={menu.id}
+        menuName={menu.name}
         date={menu.date ? menu.date.toISOString() : null}
         servingTime={menu.servingTime}
         recipes={recipes}

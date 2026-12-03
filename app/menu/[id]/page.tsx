@@ -1,21 +1,23 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import QRCode from "qrcode";
 import { db } from "@/lib/db";
 import { flattenRecipe } from "@/lib/api";
 import { getMenuDetail } from "@/lib/queries";
 import { getSession } from "@/lib/session";
-import { getSiteUrl } from "@/lib/site-url";
+import { reviewShare } from "@/lib/review-share";
 import { formatMinutes, formatServings } from "@/lib/types";
 import { resolveServeAt, computeStart, startLabel } from "@/lib/cook-schedule";
 import type { Metadata } from "next";
-import { CalendarDays, UtensilsCrossed, Star, Clock, Users, AlarmClock, ChefHat } from "lucide-react";
+import { AlarmClock, ChevronRight, Clock, Users } from "lucide-react";
 import { BackLink } from "@/components/ui/BackLink";
-import { SectionHeader } from "@/components/ui/SectionHeader";
 import { ViewerImage } from "@/components/ui/ViewerImage";
-import { QuickTag } from "@/components/ui/QuickTag";
-import { MenuPdfButton } from "@/components/menu/MenuPdfButton";
+import { PageHeader } from "@/components/ds/PageHeader";
+import { GuestRatingTag, QuickRecipeTag, Tag } from "@/components/ds/Tag";
+import { NoPhoto } from "@/components/recipe/NoPhoto";
+import { CategoryLabel } from "@/components/recipe/CardCategory";
+import { PotIcon } from "@/components/icons";
+import { An10MenuMark } from "@/components/brand/An10MenuMark";
 import { MenuShoppingList } from "@/components/menu/MenuShoppingList";
 import { MenuCosts } from "@/components/menu/MenuCosts";
 import { MenuNotesCard } from "@/components/menu/MenuNotesCard";
@@ -26,13 +28,30 @@ import { MenuAdminBar } from "./MenuAdminBar";
 
 type Params = { params: Promise<{ id: string }> };
 
+/**
+ * Titolo e anteprima del link (02/12/2026): per i menù pronti nome + «sabato 26 dicembre · ore 20:00
+ * · 10 piatti» (immagine in `opengraph-image.tsx`); non pronti: solo il titolo e `noindex`.
+ */
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
   const menu = await db.menu.findUnique({
-    where: { id: Number(id) },
-    select: { name: true },
+    where: { id: Number(id) || 0 },
+    select: { name: true, published: true, date: true, servingTime: true, _count: { select: { recipes: true } } },
   });
-  return { title: menu ? `${menu.name} — Ricettario` : "Menù — Ricettario" };
+  if (!menu) return { title: "Menù — Ricettario" };
+  // non pronto: al visitatore nemmeno il nome nel titolo della scheda (prima trapelava)
+  if (!menu.published && !(await getSession())) return { title: "Menù non trovato", robots: { index: false, follow: false } };
+  const title = `${menu.name} — Ricettario`;
+  if (!menu.published) return { title, robots: { index: false, follow: false } };
+  const day = menu.date ? new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "long", day: "numeric", month: "long" }).format(menu.date) : "";
+  const n = menu._count.recipes;
+  const description = [day, menu.servingTime && `ore ${menu.servingTime}`, `${n} ${n === 1 ? "piatto" : "piatti"}`].filter(Boolean).join(" · ");
+  return {
+    title,
+    description,
+    openGraph: { title: menu.name, description, type: "article" },
+    twitter: { card: "summary_large_image", title: menu.name, description },
+  };
 }
 
 export default async function MenuDetailPage({ params }: Params) {
@@ -47,6 +66,7 @@ export default async function MenuDetailPage({ params }: Params) {
 
   const formattedDate = menu.date
     ? new Date(menu.date).toLocaleDateString("it-IT", {
+        weekday: "short",
         day: "numeric",
         month: "long",
         year: "numeric",
@@ -57,284 +77,284 @@ export default async function MenuDetailPage({ params }: Params) {
   const serve = resolveServeAt(menu.date, menu.servingTime);
 
   // Link + QR di recensione (solo admin): generati server-side, mai inviati ai visitatori
-  let reviewUrl: string | null = null;
-  let reviewQr: string | null = null;
-  if (session) {
-    reviewUrl = `${getSiteUrl()}/recensisci/${menu.reviewToken}`;
-    reviewQr = await QRCode.toDataURL(reviewUrl, { margin: 1, width: 400 });
-  }
+  const share = session ? await reviewShare(menu.reviewToken) : null;
+  const reviewUrl = share?.url ?? null;
+  const reviewQr = share?.qrDataUrl ?? null;
+
+  const recipes = menu.recipes as {
+    order: number;
+    servings: number | null;
+    recipe: ReturnType<typeof flattenRecipe>;
+  }[];
+  const pdf = {
+    id: menu.id,
+    people: menu.people,
+    name: menu.name,
+    description: menu.description,
+    date: menu.date,
+    servingTime: menu.servingTime,
+    photo: menu.photo,
+    // Tutte le ricette in ordine di menù: le "veloci" compaiono solo nell'elenco della
+    // copertina (non hanno dettaglio: GET /api/recipes/[id] → 404)
+    recipes: recipes.map((mr) => ({ id: mr.recipe.id, name: mr.recipe.name, quick: mr.recipe.quick })),
+  };
+  const meta = [
+    formattedDate,
+    menu.servingTime ? `servizio alle ${menu.servingTime}` : null,
+    menu.people != null ? `${menu.people} persone` : null,
+    `${menu._count.recipes} ${menu._count.recipes === 1 ? "ricetta" : "ricette"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 sm:space-y-5">
-      {/* Back: bottone condiviso (BackLink), identico su ricetta/menù/modalità cucina */}
-      <BackLink href="/menu" label="Tutti i menù" />
+    <article className="cx-page flex flex-col gap-4">
+      <PageHeader
+        back={<BackLink href="/menu" label="Tutti i menù" />}
+        thumb={
+          menu.photo ? (
+            <div className="relative size-full">
+              <ViewerImage
+                photos={[menu.photo]}
+                src={menu.photo}
+                alt={menu.name}
+                className="object-cover"
+                sizes="64px"
+                priority
+              />
+            </div>
+          ) : (
+            // menù senza foto: il marchio dei menù (il «10» del logo con la cloche per cappello), come nella card 8.5
+            <div className="flex size-full items-center justify-center bg-white text-blu-800 ring-1 ring-blu-150 ring-inset">
+              <An10MenuMark className="w-[52%]" />
+            </div>
+          )
+        }
+        title={menu.name}
+        meta={meta}
+        actions={
+          <MenuAdminBar menuId={menu.id} published={menu.published} pdf={pdf} />
+        }
+      />
 
-      {/* Azioni admin (solo admin): pronto/non pronto + esporta + modifica + elimina,
-          in cima — allineata al dettaglio ricetta (RecipeAdminBar) */}
-      {session && (
-        <MenuAdminBar
-          menuId={menu.id}
-          published={menu.published}
-          pdfSlot={
-            <MenuPdfButton
-              variant="bar"
-              menu={{
-                name: menu.name,
-                description: menu.description,
-                date: menu.date,
-                servingTime: menu.servingTime,
-                photo: menu.photo,
-                // Tutte le ricette in ordine di menù: le "veloci" compaiono solo nell'elenco della
-                // copertina (non hanno dettaglio: GET /api/recipes/[id] → 404)
-                recipes: (menu.recipes as { recipe: { id: number; name: string; quick: boolean } }[]).map(
-                  (mr) => ({ id: mr.recipe.id, name: mr.recipe.name, quick: mr.recipe.quick })
-                ),
-              }}
-            />
-          }
-        />
-      )}
-
-      {/* Azioni admin secondarie (solo admin): modalità cucina + recensioni ospiti,
-          come estensione della barra sopra (subito sotto, prima dell'immagine).
-          Affiancate (larghezze uguali) finché la scritta ci sta, poi si incolonnano. */}
+      {/* Azioni di lavoro (solo admin): una sola arancio per zona */}
       {session && (
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/menu/${menu.id}/cucina`}
-            className="group relative flex flex-1 min-w-40 items-center justify-center gap-2 overflow-hidden rounded-xl border border-orange-400/40 bg-linear-to-br from-orange-500 to-amber-500 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-orange-500/20 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-orange-500/30 active:translate-y-0 active:shadow-sm"
+            className="inline-flex h-(--h-btn) items-center gap-[0.45em] rounded-ctl bg-arancio-pieno px-[1.05em] font-semibold text-white hover:bg-arancio-scuro [&_svg]:size-[1.15em]"
           >
-            {/* Shine sweep all'hover */}
-            <span className="pointer-events-none absolute inset-0 -translate-x-full bg-linear-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
-            <ChefHat size={16} className="shrink-0 transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110" />
-            Modalità cucina
+            <PotIcon aria-hidden /> Modalità cucina
           </Link>
           {reviewUrl && reviewQr && (
-            <div className="flex min-w-40 flex-1">
-              <ShareReviewLink url={reviewUrl} qrDataUrl={reviewQr} />
-            </div>
+            <span className="cx-hide contents">
+            <ShareReviewLink
+              url={reviewUrl}
+              qrDataUrl={reviewQr}
+              menuName={menu.name}
+            />
+            </span>
           )}
         </div>
       )}
 
-      {/* Accesso rapido alla nota (solo admin, solo se presente): scrolla alla sezione note */}
-      {session && menu.notes && <MenuNoteQuickLink note={menu.notes} targetId="note-menu" />}
-
-      {/* Hero header.
-          Griglia a cella singola: lo spaziatore impone il rapporto d'aspetto minimo,
-          il testo sta in flusso nella stessa cella e può farla crescere. Prima il
-          blocco era in `absolute` dentro un box ad altezza fissa: su schermo stretto
-          titolo/descrizione/meta traboccavano oltre il bordo alto e sparivano. */}
-      <div className="relative grid overflow-hidden rounded-2xl">
-        {/* Spaziatore: altezza minima dell'hero */}
-        <div className="col-start-1 row-start-1 aspect-3/1 sm:aspect-4/1 min-h-45" />
-
-        {/* Immagine + velatura */}
-        <div className="relative col-start-1 row-start-1">
-          {menu.photo ? (
-            <ViewerImage
-              photos={[menu.photo]}
-              src={menu.photo}
-              alt={menu.name}
-              className="object-cover"
-              sizes="(max-width: 1024px) 100vw, 1024px"
-              priority
-            />
-          ) : (
-            <div className="h-full w-full bg-linear-to-br from-sky-900 to-sky-950 flex items-center justify-center">
-              <UtensilsCrossed size={64} className="text-sky-600/40" />
-            </div>
-          )}
-          {/* pointer-events-none: la velatura copre la foto, che ora è cliccabile (apre il visore) */}
-          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-sky-950/90 via-sky-950/45 to-transparent" />
+      {session && menu.notes && (
+        <div className="cx-hide">
+          <MenuNoteQuickLink note={menu.notes} targetId="note-menu" />
         </div>
+      )}
 
-        {/* Testo: in flusso, allineato in basso.
-            pointer-events-none perché questa cella copre tutto l'hero (grid a cella
-            singola) e ruberebbe il click alla foto; dentro non c'è nulla di interattivo. */}
-        <div className="pointer-events-none relative col-start-1 row-start-1 flex min-w-0 flex-col justify-end p-4 sm:p-5">
-          <h1 className="text-xl sm:text-3xl font-bold text-white drop-shadow [overflow-wrap:anywhere]">
-            {menu.name}
-          </h1>
+      {/* Corpo: ricette + spesa · da 1000px colonna laterale con foto, costi e note */}
+      <div
+        className={
+          session || menu.photo
+            ? "cx-one grid items-start gap-(--gap) @min-[1000px]:grid-cols-[1fr_clamp(18rem,32cqi,25rem)]"
+            : "grid gap-(--gap) @min-[1000px]:max-w-[52rem]"
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-(--gap)">
           {menu.description && (
-            <p className="mt-1 max-w-2xl text-xs sm:text-sm text-white/80 line-clamp-3 sm:line-clamp-none">
+            <p className="text-[0.9375rem] leading-relaxed text-pretty whitespace-pre-line">
               {menu.description}
             </p>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            {formattedDate && (
-              <span className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/75">
-                <CalendarDays size={11} className="shrink-0" />
-                {formattedDate}
-              </span>
-            )}
-            <span className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/75">
-              <UtensilsCrossed size={11} className="shrink-0" />
-              {menu._count.recipes} ricette
-            </span>
-            {menu.people != null && (
-              <span className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/75">
-                <Users size={11} className="shrink-0" />
-                {menu.people} persone
-              </span>
-            )}
-            {menu.avgRating !== null && (
-              <span className="flex items-center gap-1.5 text-[11px] sm:text-xs text-amber-300">
-                <Star size={11} fill="currentColor" className="shrink-0" />
-                <span className="font-semibold">{menu.avgRating.toFixed(1)}</span>
-                <span className="text-white/70">({menu._count.reviews} rec.)</span>
-              </span>
-            )}
-          </div>
+
+          <section
+            className="flex flex-col gap-2"
+            aria-labelledby="ricette-menu"
+          >
+            <div className="flex items-baseline justify-between gap-3">
+              <h2
+                id="ricette-menu"
+                className="text-(length:--fs-sec) font-bold"
+              >
+                Le ricette
+              </h2>
+              {menu.avgRating !== null && (
+                <span className="cx-hide">
+                  <GuestRatingTag
+                    value={menu.avgRating}
+                    count={menu._count.reviews}
+                  />
+                </span>
+              )}
+            </div>
+            <ol className="flex flex-col overflow-hidden rounded-card border border-blu-150 bg-white">
+              {recipes.map(({ order, servings, recipe }) => {
+                const totalTime = (recipe.prep ?? 0) + (recipe.cook ?? 0);
+                const effectiveServings = servings ?? recipe.servings;
+                const startInfo = serve
+                  ? computeStart(recipe, serve.serveAt)
+                  : null;
+                const content = (
+                  <>
+                    <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-blu-120 text-[0.8125rem] font-bold text-blu-800">
+                      {order + 1}
+                    </span>
+                    <span className="cx-hide relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-ctl">
+                      {recipe.photo ? (
+                        <Image
+                          src={recipe.photo}
+                          alt=""
+                          fill
+                          className="object-cover"
+                          sizes="48px"
+                        />
+                      ) : (
+                        <NoPhoto logo="w-1/2" />
+                      )}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="font-semibold text-blu-950 group-hover:text-blu-700">
+                          {recipe.name}
+                        </span>
+                        {recipe.quick && <QuickRecipeTag />}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-(length:--fs-meta) text-grigio">
+                        {/* 6.13 · etichetta di categoria piccola (prima era un pallino, 02/12/2026) */}
+                        <CategoryLabel cats={recipe.categories} className="text-[0.75rem]" />
+                        {totalTime > 0 && (
+                          <span className="tabular flex items-center gap-1">
+                            <Clock className="size-3.5" aria-hidden />{" "}
+                            {formatMinutes(totalTime)}
+                          </span>
+                        )}
+                        {effectiveServings && (
+                          <span
+                            className={
+                              servings != null
+                                ? "flex items-center gap-1 font-semibold text-arancio-scuro"
+                                : "flex items-center gap-1"
+                            }
+                            title={
+                              servings != null
+                                ? "Porzioni impostate per questo menù"
+                                : undefined
+                            }
+                          >
+                            <Users className="size-3.5" aria-hidden />
+                            {formatServings(
+                              effectiveServings,
+                              recipe.servingsUnit,
+                            )}
+                          </span>
+                        )}
+                        {recipe.avgRating !== null && (
+                          <span className="cx-hide">
+                            <GuestRatingTag value={recipe.avgRating} />
+                          </span>
+                        )}
+                        {startInfo && serve && (
+                          <Tag tone="wait" icon={<AlarmClock />}>
+                            {startLabel(startInfo, serve.hasTime)}
+                          </Tag>
+                        )}
+                      </span>
+                    </span>
+                    {!recipe.quick && (
+                      <ChevronRight
+                        className="size-4 shrink-0 text-blu-250"
+                        aria-hidden
+                      />
+                    )}
+                  </>
+                );
+                const cls = "flex items-center gap-3 px-3 py-2.5";
+                return (
+                  <li
+                    key={recipe.id}
+                    className="border-b border-blu-150 last:border-b-0"
+                  >
+                    {recipe.quick ? (
+                      <div className={cls}>{content}</div>
+                    ) : (
+                      <Link
+                        href={`/ricette/${recipe.id}`}
+                        className={`group ${cls} hover:bg-blu-50`}
+                      >
+                        {content}
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          {session && (
+            <MenuShoppingList
+              menuId={menu.id}
+              items={menu.shoppingList ?? []}
+              extraItems={menu.extraItems}
+              groceryCost={menu.groceryCost}
+            />
+          )}
         </div>
+
+        {(session || menu.photo) && (
+          // vista compatta: foto, costi e note spariscono (.cx-hide)
+          <aside className="cx-hide flex min-w-0 flex-col gap-(--gap)">
+            {menu.photo && (
+              <div className="relative hidden aspect-4/3 overflow-hidden rounded-card bg-blu-100 @min-[1000px]:block">
+                <ViewerImage
+                  photos={[menu.photo]}
+                  src={menu.photo}
+                  alt={menu.name}
+                  className="object-cover"
+                  sizes="25rem"
+                />
+              </div>
+            )}
+            {session && (
+              <MenuCosts
+                menuId={menu.id}
+                people={menu.people}
+                groceryCost={menu.groceryCost}
+                laborHours={menu.laborHours}
+                laborRate={menu.laborRate}
+                markupPercent={menu.markupPercent}
+                costs={menu.costs}
+              />
+            )}
+            {session && (
+              <div id="note-menu" className="scroll-mt-24">
+                <MenuNotesCard menuId={menu.id} initial={menu.notes} />
+              </div>
+            )}
+          </aside>
+        )}
       </div>
 
-      {/* Ricette */}
-      <section className="space-y-4">
-        <SectionHeader
-          title="Le ricette del menù"
-          icon={<UtensilsCrossed size={20} />}
-          tone="orange"
-          size="lg"
-          titleClassName="text-sky-50"
-        />
-        <div className="grid gap-3 sm:grid-cols-2">
-          {(menu.recipes as { order: number; servings: number | null; recipe: ReturnType<typeof flattenRecipe> }[]).map(({ order, servings, recipe }) => {
-            const totalTime = (recipe.prep ?? 0) + (recipe.cook ?? 0);
-            // Porzioni effettive nel menù: override del menù, altrimenti default della ricetta
-            const effectiveServings = servings ?? recipe.servings;
-            // "Quando iniziare": calcolato solo se il menù ha una data
-            const startInfo = serve ? computeStart(recipe, serve.serveAt) : null;
-            // Niente "group" per le voci veloci: nessun Link, quindi niente hover cues (title/thumb) che suggeriscano cliccabilità
-            // Stesso "vetro chiaro" delle altre card della pagina (lista spesa, costi, note):
-            // con bg-white/30 il testo scuro sparisce nella fascia bassa del gradiente
-            const cardClassName = `flex items-start gap-3 rounded-2xl border border-white/60 bg-white/75 backdrop-blur-md p-3.5 shadow-sm transition-all duration-200 ${
-              recipe.quick ? "" : "group hover:bg-white/90 hover:shadow-md"
-            }`;
-            const cardContent = (
-              <>
-                {/* Order number */}
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500/90 text-xs font-bold text-white shadow-sm">
-                  {order + 1}
-                </span>
-
-                {/* Thumb */}
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-sky-100">
-                  {recipe.photo ? (
-                    <Image
-                      src={recipe.photo}
-                      alt={recipe.name}
-                      fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      sizes="64px"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center">
-                      <Image src="/an10.webp" alt="" width={28} height={28} className="opacity-40 rounded-lg" />
-                    </div>
-                  )}
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-sky-950 group-hover:text-orange-600 transition-colors line-clamp-1">
-                    {recipe.name}
-                  </h3>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-sky-700">
-                    {totalTime > 0 && (
-                      <span className="flex items-center gap-1">
-                        <Clock size={10} />
-                        {formatMinutes(totalTime)}
-                      </span>
-                    )}
-                    {effectiveServings && (
-                      <span
-                        className="flex items-center gap-1"
-                        title={servings != null ? "Porzioni impostate per questo menù" : undefined}
-                      >
-                        <Users size={10} className={servings != null ? "text-orange-500" : undefined} />
-                        {recipe.servingsUnit
-                          ? formatServings(effectiveServings, recipe.servingsUnit)
-                          : `${effectiveServings}p`}
-                      </span>
-                    )}
-                    {recipe.avgRating !== null && (
-                      <span className="flex items-center gap-1 text-amber-500">
-                        <Star size={10} fill="currentColor" />
-                        {recipe.avgRating.toFixed(1)}
-                      </span>
-                    )}
-                  </div>
-                  {/* Quando iniziare le preparazioni */}
-                  {startInfo && serve && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-orange-500/10 px-2 py-1 text-[11px] font-medium text-orange-700">
-                      <AlarmClock size={11} className="shrink-0" />
-                      {startLabel(startInfo, serve.hasTime)}
-                    </div>
-                  )}
-                  {/* Categories */}
-                  {recipe.categories.length > 0 && (
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {recipe.categories.slice(0, 2).map((c: { id: number; name: string; color: string }) => (
-                        <span
-                          key={c.id}
-                          className="rounded-full px-2 py-0.5 text-[9px] font-semibold text-white"
-                          style={{ backgroundColor: c.color + "cc" }}
-                        >
-                          {c.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {/* Ricetta "veloce": nessuna scheda, quindi nessun link cliccabile */}
-                  {recipe.quick && <QuickTag label="Ricetta veloce" className="mt-1" />}
-                </div>
-              </>
-            );
-            return recipe.quick ? (
-              <div key={recipe.id} className={cardClassName}>{cardContent}</div>
-            ) : (
-              <Link key={recipe.id} href={`/ricette/${recipe.id}`} className={cardClassName}>{cardContent}</Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Lista della spesa + extra + totale speso (solo admin) */}
-      {session && (
-        <MenuShoppingList
-          menuId={menu.id}
-          items={menu.shoppingList ?? []}
-          extraItems={menu.extraItems}
-          groceryCost={menu.groceryCost}
-        />
-      )}
-
-      {/* Costi e prezzo di vendita (solo admin) */}
-      {session && (
-        <MenuCosts
-          menuId={menu.id}
-          people={menu.people}
-          groceryCost={menu.groceryCost}
-          laborHours={menu.laborHours}
-          laborRate={menu.laborRate}
-          markupPercent={menu.markupPercent}
-          costs={menu.costs}
-        />
-      )}
-
-      {/* Note del menù (solo admin) — ancora per lo scroll dall'accesso rapido in alto */}
-      {session && (
-        <div id="note-menu" className="scroll-mt-24">
-          <MenuNotesCard menuId={menu.id} initial={menu.notes} />
-        </div>
-      )}
-
       {/* Recensioni ricevute tramite il link di recensione (solo admin) */}
-      {session && <MenuReceivedReviews initialReviews={menu.recipeReviews} avgRating={menu.avgRating} />}
-    </div>
+      {session && (
+        <div className="cx-hide">
+          <MenuReceivedReviews
+            initialReviews={menu.recipeReviews}
+            avgRating={menu.avgRating}
+          />
+        </div>
+      )}
+    </article>
   );
 }
-
-
-

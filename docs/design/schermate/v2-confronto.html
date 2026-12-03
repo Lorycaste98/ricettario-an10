@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hub e voti · versione 2</title>
+<style>
+:root{--blu-950:oklch(25% 0.038 228);--blu-150:oklch(91% 0.021 224);--blu-50:oklch(98% 0.006 224);--grigio:oklch(51% 0.038 226)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--blu-50);color:var(--blu-950);font:15px/1.45 -apple-system,system-ui,sans-serif;padding:1.5rem 1rem 3rem}
+h1{font-size:1.75rem;max-width:72rem;margin:0 auto .25rem}
+.lead{max-width:72rem;margin:0 auto 1.5rem;color:var(--grigio)}
+section{max-width:72rem;margin:0 auto 2.5rem}
+h2{font-size:1.25rem;margin-bottom:.25rem}
+section>p{color:var(--grigio);margin-bottom:.75rem;max-width:70ch}
+.row{display:flex;gap:1rem;overflow-x:auto;align-items:flex-start;padding-bottom:.5rem}
+figure{flex:none;background:#fff;border:1px solid var(--blu-150);border-radius:1rem;padding:.5rem}
+figure img{display:block;height:34rem;width:auto;border-radius:.5rem}
+figcaption{font-size:.8125rem;color:var(--grigio);padding:.4rem .25rem 0}
+</style>
+</head>
+<body>
+<h1>Hub admin e pagina voti · versione 2</h1>
+<p class="lead">Mockup navigabili: <code>7-hub-admin-v2.html</code> (#pieno, #altro, #vuoto) e <code>8-vota-v2.html</code> (#voto, #conferma, #invio, #errore, #grazie, #link).</p>
+
+<section><h2>Hub · normale</h2><p>Stesse zone ovunque: crea, prossimo servizio, da fare, novità, archivio. Cambia solo il numero di colonne.</p>
+<div class="row"><figure><img src="7-hub-v2-pieno-iphone.png" alt=""><figcaption>iPhone</figcaption></figure><figure><img src="7-hub-v2-pieno-ipad.png" alt=""><figcaption>iPad</figcaption></figure><figure><img src="7-hub-v2-pieno-pc.png" alt=""><figcaption>PC</figcaption></figure></div></section>
+
+<section><h2>Hub · «Altro» aperto</h2><p>Le sezioni meno usate: foglio dal basso sul telefono, pannello a lato da iPad in su.</p>
+<div class="row"><figure><img src="7-hub-v2-altro-iphone.png" alt=""><figcaption>iPhone</figcaption></figure><figure><img src="7-hub-v2-altro-ipad.png" alt=""><figcaption>iPad</figcaption></figure><figure><img src="7-hub-v2-altro-pc.png" alt=""><figcaption>PC</figcaption></figure></div></section>
+
+<section><h2>Hub · vuoto</h2><p>Nessun menù in programma e niente da sistemare.</p>
+<div class="row"><figure><img src="7-hub-v2-vuoto-iphone.png" alt=""><figcaption>iPhone</figcaption></figure><figure><img src="7-hub-v2-vuoto-ipad.png" alt=""><figcaption>iPad</figcaption></figure><figure><img src="7-hub-v2-vuoto-pc.png" alt=""><figcaption>PC</figcaption></figure></div></section>
+
+<section><h2>Voti · telefono (375px)</h2><p>Piatti per portata, scala su due righe, schede votate chiuse in una riga, avanzamento in fondo, conferma, errore, grazie, link scaduto.</p>
+<div class="row"><figure><img src="8-vota-v2-voto-iphone.png" alt=""><figcaption>a metà</figcaption></figure><figure><img src="8-vota-v2-voto-fondo-iphone.png" alt=""><figcaption>in fondo</figcaption></figure><figure><img src="8-vota-v2-conferma-iphone.png" alt=""><figcaption>piatti senza voto</figcaption></figure><figure><img src="8-vota-v2-invio-iphone.png" alt=""><figcaption>invio in corso</figcaption></figure><figure><img src="8-vota-v2-errore-iphone.png" alt=""><figcaption>invio fallito</figcaption></figure><figure><img src="8-vota-v2-grazie-iphone.png" alt=""><figcaption>grazie</figcaption></figure><figure><img src="8-vota-v2-link-iphone.png" alt=""><figcaption>link scaduto</figcaption></figure></div></section>
+
+<section><h2>Voti · iPad</h2><p>Da 27rem di scheda la scala torna su una riga.</p>
+<div class="row"><figure><img src="8-vota-v2-voto-ipad.png" alt=""><figcaption>a metà</figcaption></figure><figure><img src="8-vota-v2-grazie-ipad.png" alt=""><figcaption>grazie</figcaption></figure></div></section>
+</body>
+</html>

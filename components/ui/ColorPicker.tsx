@@ -1,7 +1,5 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-
 // ---------------------------------------------------------------------------
 // Palette colori predefinita (condivisa: vocabolario + form ricetta)
 // ---------------------------------------------------------------------------
@@ -21,61 +19,37 @@ export function nextPaletteColor(usedColors: string[]): string {
 }
 
 // ---------------------------------------------------------------------------
-// Color Picker
+// 12.5 · scelta colore
 // ---------------------------------------------------------------------------
-export function ColorPicker({
-  value,
-  onChange,
-  compact = false,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  compact?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
+/** Pallini della palette + colore libero, in linea (finestra di modifica categoria) */
+export function ColorSwatches({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const custom = !PALETTE.some((c) => c.toLowerCase() === value.toLowerCase());
   return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className={`rounded-lg border border-gray-200 ${compact ? "h-8 w-8" : "h-9 w-9"} flex items-center justify-center`}
-        title="Scegli colore"
-      >
-        <span className="h-4 w-4 rounded-full" style={{ backgroundColor: value }} />
-      </button>
-      {open && (
-        <div className="absolute top-full left-0 z-50 mt-1 rounded-xl border border-gray-100 bg-white p-2 shadow-lg">
-          <div className="grid grid-cols-5 gap-1.5 mb-2">
-            {PALETTE.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => { onChange(c); setOpen(false); }}
-                className="h-6 w-6 rounded-full border-2 transition-transform hover:scale-110"
-                style={{ backgroundColor: c, borderColor: value === c ? "#000" : "transparent" }}
-              />
-            ))}
-          </div>
-          {/* Input colore libero */}
-          <input
-            type="color"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-full h-7 rounded cursor-pointer"
-            title="Colore personalizzato"
+    <div role="radiogroup" aria-label="Colore" className="flex flex-wrap gap-2">
+      {PALETTE.map((c) => {
+        const on = c.toLowerCase() === value.toLowerCase();
+        return (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            aria-label={c}
+            onClick={() => onChange(c)}
+            className={`size-8 rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/35 ${on ? "ring-2 ring-blu-950 ring-offset-2" : ""}`}
+            style={{ backgroundColor: c }}
           />
-        </div>
-      )}
+        );
+      })}
+      {/* colore libero: il selettore di sistema */}
+      <label
+        title="Colore personalizzato"
+        className={`relative flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-blu-250 text-[0.75rem] font-bold text-grigio ${custom ? "ring-2 ring-blu-950 ring-offset-2" : ""}`}
+        style={custom ? { backgroundColor: value, borderStyle: "solid", borderColor: "white" } : undefined}
+      >
+        {!custom && "+"}
+        <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label="Colore personalizzato" />
+      </label>
     </div>
   );
 }
