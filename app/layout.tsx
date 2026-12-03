@@ -33,12 +33,13 @@ export const metadata: Metadata = {
     title: TITLE,
     description: DESCRIPTION,
   },
-  // App installata su iPhone/iPad (fase 7): schermo intero, barra di stato trasparente sopra la
-  // fascia blu di AppShell (che copre `safe-area-inset-top`), nome breve sotto l'icona.
+  // App installata su iPhone/iPad (fase 7): nome breve sotto l'icona. Niente `statusBarStyle`
+  // (03/12/2026): con `black-translucent` la pagina passava sotto la barra di stato e iOS 26 ci
+  // metteva sopra il suo vetro sfocato (logo e testata sfocati in cima). Senza, iOS fa partire la
+  // pagina sotto la barra di stato e la colora col `themeColor`, come nel sito Sdengers.
   appleWebApp: {
     capable: true,
     title: "AN10",
-    statusBarStyle: "black-translucent",
   },
   // iOS trasforma in link telefonici i numeri lunghi (quantità, orari): no
   formatDetection: { telephone: false },
