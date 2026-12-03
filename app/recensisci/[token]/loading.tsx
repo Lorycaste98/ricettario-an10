@@ -4,7 +4,7 @@ import { ReviewPageHeader } from "@/components/menu/ReviewPageHeader";
 /** Fuori dalla cornice come la pagina: stessa testata ferma e schede compatte */
 export default function RecensisciLoading() {
   return (
-    <div className="ds min-h-dvh bg-blu-50" aria-busy>
+    <div className="ds min-h-dvh bg-sfondo" aria-busy>
       <ReviewPageHeader skeleton />
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2.5 px-4 pt-4">
         <Skeleton className="h-[4.5rem] rounded-card" />

@@ -327,7 +327,7 @@ export function MenuReviewForm({ token, groups }: { token: string; groups: Revie
 
       {/* fondo fisso, pieno: avanzamento + invio sempre a portata di pollice */}
       <div
-        className="sticky bottom-0 -mx-3 border-t border-blu-150 bg-blu-50 px-3 pt-3"
+        className="sticky bottom-0 -mx-3 border-t border-blu-150 bg-sfondo px-3 pt-3"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
       >
         {error && (

@@ -19,7 +19,7 @@
   --color-blu-200: oklch(86% 0.028 226);
   --color-blu-150: oklch(91% 0.021 224);
   --color-blu-120: oklch(91.7% 0.026 224);
-  --color-blu-100: oklch(95% 0.017 225);
+  --color-blu-100: oklch(94.3% 0.019 225); /* 95% → 94,3% il 03/12/2026: resta staccata dal fondo azzurro */
   --color-blu-50: oklch(98% 0.006 224);
   --color-grigio: oklch(51% 0.038 226);
   --color-grigio-chiaro: oklch(65% 0.034 225);
@@ -67,6 +67,10 @@
   --color-adm-150: oklch(90% 0.02 255);
   --color-adm-100: oklch(94.5% 0.016 255);
   --color-adm-50: oklch(97.5% 0.007 255);
+  /* Fondo pagina (03/12/2026): azzurro pastello, il blu-50 quasi bianco «abbagliava» su iPad.
+     blu-50 resta per righe e hover dentro le schede bianche. */
+  --color-sfondo: oklch(96.8% 0.013 224);
+  --color-sfondo-adm: oklch(96.6% 0.012 255);
 
   --radius-ctl: 0.75rem;
   --radius-card: 1rem;

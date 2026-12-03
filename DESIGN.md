@@ -228,7 +228,7 @@ Una palette fredda costruita sul blu del logo, con accenti caldi rari e parlanti
 - **Oro ospiti** (`oklch(95% 0.07 95)`) e **indaco mio** (`oklch(45% 0.15 270)` su `oklch(93.5% 0.03 270)`): voto degli ospiti (6.2) e voto personale (6.3), da non confondere mai.
 
 ### Neutral
-- **Fondo pagina** (`oklch(98% 0.006 224)`, blu-50): pieno, mai gradiente. In Gestione `oklch(97.5% 0.007 255)` (adm-50).
+- **Fondo pagina** (`oklch(96.8% 0.013 224)`, token `sfondo`, dal 03/12/2026: il blu-50 quasi bianco abbagliava su iPad): azzurro pastello pieno, mai gradiente. In Gestione `oklch(96.6% 0.012 255)` (`sfondo-adm`). `blu-50`/`adm-50` restano per righe e hover dentro le schede bianche; `blu-100` scurito a 94,3% per restare staccato dal fondo. Barra dei visitatori `blu-150`.
 - **Bianco**: schede dove si legge, finestre, campi.
 - **Azzurro zona** (`oklch(95% 0.017 225)`, blu-100) e **azzurro segmento** (`oklch(91.7% 0.026 224)`, blu-120): colonne, zone, ricerca, segmenti, bottone tonale.
 - **Bordi**: scheda `blu-150`, campo `blu-200`, maniglie e spunte vuote `blu-250`.
@@ -269,7 +269,7 @@ Spazi fluidi fra blocchi (`--gap` 12→22px) e dentro le schede (`--pad` 14→24
 
 ## Elevation & Depth
 
-Piatto per scelta: la profondità la danno il tono (fondo `blu-50` → zone azzurre → schede bianche) e i bordi sottili `blu-150`, non le ombre. Le ombre compaiono solo su ciò che galleggia sopra la pagina.
+Piatto per scelta: la profondità la danno il tono (fondo `sfondo` → zone azzurre → schede bianche) e i bordi sottili `blu-150`, non le ombre. Le ombre compaiono solo su ciò che galleggia sopra la pagina.
 
 ### Shadow Vocabulary
 - **Finestra** (`0 18px 50px oklch(25% 0.038 228 / .22)`): `Modal`, ricerca globale.
