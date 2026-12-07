@@ -12,6 +12,7 @@ import { GroceryBagIcon } from "@/components/icons";
 import { FormBar, FormCard, FormError, MiniChip, StepKindPicker, rowFieldCls } from "@/components/admin/FormParts";
 import { PhotoAddTile, photoTileCls } from "@/components/admin/PhotoTiles";
 import { IngredientCombobox } from "@/components/ui/IngredientCombobox";
+import { UnitCombobox } from "@/components/ui/UnitCombobox";
 import { CategoryCombobox } from "@/components/ui/CategoryCombobox";
 import { TagCombobox } from "@/components/ui/TagCombobox";
 import { ReorderList, ReorderRow } from "@/components/ui/ReorderList";
@@ -375,6 +376,8 @@ export function RecipeForm({ recipeId, categories, tags, initialData }: Props) {
     return allUrls.map((url, i) => ({ url, isMain: i === 0 && !!mainUrl }));
   });
   const [allIngredients, setAllIngredients] = useState<string[]>([]);
+  /** Unità già usate dalle ricette, dalla più usata (tendina dell'unità) */
+  const [allUnits, setAllUnits] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -384,6 +387,10 @@ export function RecipeForm({ recipeId, categories, tags, initialData }: Props) {
       .then((data: Array<{ name: string }>) =>
         setAllIngredients(data.map((d) => d.name))
       )
+      .catch(() => {});
+    fetch("/api/units")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: string[]) => setAllUnits(data))
       .catch(() => {});
   }, []);
 
@@ -425,6 +432,10 @@ export function RecipeForm({ recipeId, categories, tags, initialData }: Props) {
       setCook(derivedStr(derived.cook));
     }
     setTimesManual(!timesManual);
+  };
+
+  const handleNewUnit = (unit: string) => {
+    setAllUnits((prev) => (prev.includes(unit) ? prev : [...prev, unit]));
   };
 
   const handleNewIngredient = (name: string) => {
@@ -889,13 +900,12 @@ export function RecipeForm({ recipeId, categories, tags, initialData }: Props) {
                             aria-label="Quantità"
                             className={clsx(rowInputCls, "w-[3.75rem] shrink-0 text-center")}
                           />
-                          <input
-                            type="text"
+                          <UnitCombobox
                             value={ing.unit}
-                            onChange={(e) => updateIngredient(i, "unit", e.target.value)}
-                            placeholder="g"
-                            aria-label="Unità"
-                            className={clsx(rowInputCls, "w-[3.25rem] shrink-0 text-center")}
+                            onChange={(v) => updateIngredient(i, "unit", v)}
+                            units={allUnits}
+                            onNewUnit={handleNewUnit}
+                            className={clsx(rowInputCls, "text-center")}
                           />
                           <IngredientCombobox
                             value={ing.name}

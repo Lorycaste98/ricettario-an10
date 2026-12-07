@@ -13,6 +13,8 @@ import {
   err,
   parseDateOnly,
   createRecipeContent,
+  alignIngredientNames,
+  syncIngredientMaster,
   type IngredientInput,
   type StepInput,
 } from "@/lib/api";
@@ -77,6 +79,9 @@ export async function PUT(
   const exists = await db.recipe.findUnique({ where: { id: recipeId }, select: { id: true } });
   if (!exists) return err("Ricetta non trovata", 404);
 
+  // «zucchero» → «Zucchero» se il catalogo ha già quel nome (niente doppioni per le maiuscole)
+  b.ingredients = await alignIngredientNames(b.ingredients);
+
   // Aggiorna in una transazione: cancella le relazioni e le riscrive
   const recipe = await db.$transaction(async (tx: TxClient) => {
     // Elimina tutte le relazioni esistenti
@@ -140,16 +145,7 @@ export async function PUT(
   });
 
   // Sincronizza i nuovi nomi nel catalogo ingredienti
-  if (b.ingredients) {
-    const names = b.ingredients.map((i) => i.name.trim()).filter(Boolean);
-    if (names.length > 0) {
-      await Promise.all(
-        names.map((name) =>
-          db.ingredientMaster.upsert({ where: { name }, create: { name }, update: {} })
-        )
-      );
-    }
-  }
+  await syncIngredientMaster(b.ingredients);
 
   revalidateRecipes();
   return ok(flattenRecipe(recipe));

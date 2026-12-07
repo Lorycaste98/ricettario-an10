@@ -3,6 +3,7 @@
 import { db } from "@/lib/db";
 import { toStepKind } from "@/lib/types";
 import { normalizeStepQty } from "@/lib/step-ingredients";
+import { displayUnit } from "@/lib/units";
 
 type TxClient = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 
@@ -130,6 +131,39 @@ export interface StepInput {
   ingredientIdx?: number[];
 }
 
+/** Chiave per confrontare due nomi di ingrediente: minuscole e spazi compattati. */
+const ingredientNameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("it");
+
+/**
+ * Aggancia i nomi degli ingredienti al catalogo `IngredientMaster` prima del salvataggio:
+ * «zucchero» scritto a mano diventa «Zucchero» se il catalogo ha già quello, così non nasce un
+ * doppione che differisce solo per le maiuscole. Un nome nuovo resta com'è scritto (spazi
+ * compattati); due righe nuove uguali a meno delle maiuscole prendono la grafia della prima.
+ */
+export async function alignIngredientNames(
+  ingredients: IngredientInput[] | undefined
+): Promise<IngredientInput[] | undefined> {
+  if (!ingredients?.length) return ingredients;
+  const masters = await db.ingredientMaster.findMany({ select: { name: true } });
+  const canonical = new Map(masters.map((m) => [ingredientNameKey(m.name), m.name]));
+  return ingredients.map((i) => {
+    const name = i.name.trim().replace(/\s+/g, " ");
+    if (!name) return { ...i, name };
+    const key = ingredientNameKey(name);
+    const known = canonical.get(key);
+    if (known) return { ...i, name: known };
+    canonical.set(key, name);
+    return { ...i, name };
+  });
+}
+
+/** Aggiunge al catalogo `IngredientMaster` i nomi nuovi (dopo `alignIngredientNames`). */
+export async function syncIngredientMaster(ingredients: IngredientInput[] | undefined) {
+  const names = [...new Set((ingredients ?? []).map((i) => i.name.trim()).filter(Boolean))];
+  if (!names.length) return;
+  await db.ingredientMaster.createMany({ data: names.map((name) => ({ name })), skipDuplicates: true });
+}
+
 /**
  * Crea ingredienti, step e legami passo↔ingrediente di una ricetta.
  * Il chiamante deve aver già svuotato le tabelle (PUT) o aver appena creato la
@@ -158,7 +192,7 @@ export async function createRecipeContent(
           recipeId,
           name: i.name,
           qty: i.qty ?? null,
-          unit: i.unit ?? null,
+          unit: displayUnit(i.unit),
           description: i.description ?? null,
           optional: !!i.optional,
           section: i.section?.trim() || null,

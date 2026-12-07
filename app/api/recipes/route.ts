@@ -21,6 +21,8 @@ import {
   err,
   parseDateOnly,
   createRecipeContent,
+  alignIngredientNames,
+  syncIngredientMaster,
   type IngredientInput,
   type StepInput,
 } from "@/lib/api";
@@ -110,6 +112,9 @@ export async function POST(request: NextRequest) {
 
   if (!b.name?.trim()) return err("Il campo 'name' è obbligatorio");
 
+  // «zucchero» → «Zucchero» se il catalogo ha già quel nome (niente doppioni per le maiuscole)
+  b.ingredients = await alignIngredientNames(b.ingredients);
+
   // Transazione: ingredienti e step nascono fuori dal create annidato perché i
   // legami passo↔ingrediente hanno bisogno degli id appena generati
   const recipe = await db.$transaction(async (tx) => {
@@ -151,14 +156,7 @@ export async function POST(request: NextRequest) {
   });
 
   // Sincronizza i nuovi nomi nel catalogo ingredienti
-  const names = (b.ingredients ?? []).map((i) => i.name.trim()).filter(Boolean);
-  if (names.length > 0) {
-    await Promise.all(
-      names.map((name) =>
-        db.ingredientMaster.upsert({ where: { name }, create: { name }, update: {} })
-      )
-    );
-  }
+  await syncIngredientMaster(b.ingredients);
 
   revalidateRecipes();
   return ok(flattenRecipe(recipe), 201);

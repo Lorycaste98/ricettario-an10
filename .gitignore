@@ -54,3 +54,6 @@ next-env.d.ts
 
 # Stato di lavoro locale della skill Impeccable
 .impeccable/
+
+# backup degli script di dati (prisma/normalize-units.ts)
+/prisma/backups/
