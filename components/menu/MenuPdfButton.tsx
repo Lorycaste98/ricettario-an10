@@ -19,10 +19,11 @@ import {
   type RecipePdfData,
 } from "@/components/recipe/RecipePdfButton";
 import type { StepIngredientLink } from "@/lib/step-ingredients";
-import { GUEST_THEME_INK, guestSheet, type GuestCard, type GuestRecipe } from "@/lib/menu-guest-card";
+import { GUEST_THEME_INK, guestCardTexts, guestSheet, type GuestCard, type GuestRecipe } from "@/lib/menu-guest-card";
 import { GuestMenuEditor, toEditorState, toGuestCard, type GuestEditorState } from "./GuestMenuEditor";
 import type { MenuPdfMeta, MenuPdfRecipe, MenuPdfTocItem } from "./MenuPdfDocument";
 import { GuestMenuImage } from "./GuestMenuSheet";
+import { charsetError } from "@/lib/guest-charset";
 
 export interface MenuPdfProps {
   /** Ricette del menù in ordine. Le "veloci" (`quick`) non hanno dettaglio: solo nell'elenco in copertina */
@@ -267,6 +268,10 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
   /** «Avanti»: salva l'organizzazione (serve anche al link, che mostra quella salvata) e passa alla scelta dell'uscita */
   const saveGuest = async () => {
     if (!guest || !draft || busy) return;
+    // portate e voci scritte a mano: solo caratteri che PDF, immagine e link mostrano uguali
+    const card = toGuestCard(draft);
+    const badChars = charsetError("Il foglio", ...guestCardTexts(card));
+    if (badChars) { setError(badChars); return; }
     setBusy("guest");
     setError(null);
     let failed = !guest.canSave;
@@ -274,7 +279,7 @@ export function MenuPdfButton({ menu, ref, className }: MenuPdfProps & { ref?: R
       const res = await fetch(`/api/menus/${menu.id}/guest-card`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toGuestCard(draft)),
+        body: JSON.stringify(card),
       }).catch(() => null);
       failed = !res?.ok;
     }

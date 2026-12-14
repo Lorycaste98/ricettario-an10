@@ -8,6 +8,7 @@
 import { type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { recipeSummarySelect, ok, err, normalizePeople, normalizeMoney, normalizeMenuRecipes } from "@/lib/api";
+import { charsetError } from "@/lib/guest-charset";
 import { attachRecipeRatings, revalidateMenus } from "@/lib/queries";
 import { getSession, requireAdmin } from "@/lib/session";
 
@@ -111,6 +112,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
   };
 
   if (!b.name?.trim()) return err("Il campo 'name' è obbligatorio");
+  const badChars = charsetError("Il nome", b.name) ?? charsetError("La descrizione", b.description);
+  if (badChars) return err(badChars);
 
   const recipeRows = normalizeMenuRecipes(b.recipes, b.recipeIds);
 

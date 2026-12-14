@@ -7,6 +7,7 @@ import { type NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
 import { ok, err, normalizePeople, normalizeMenuRecipes } from "@/lib/api";
+import { charsetError } from "@/lib/guest-charset";
 import { revalidateMenus } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
 
@@ -82,6 +83,8 @@ export async function POST(request: NextRequest) {
   };
 
   if (!b.name?.trim()) return err("Il campo 'name' è obbligatorio");
+  const badChars = charsetError("Il nome", b.name) ?? charsetError("La descrizione", b.description);
+  if (badChars) return err(badChars);
 
   // Ricette: forma ricca `{recipeId, servings}[]` (porzioni per il menù), con
   // fallback alla vecchia `recipeIds` (senza override porzioni)

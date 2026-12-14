@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ds/Progress";
 import { ClocheIcon, LadleIcon } from "@/components/icons";
 import { AdminThumb } from "@/components/admin/AdminTable";
 import { FormBar, FormCard, FormError, rowFieldCls } from "@/components/admin/FormParts";
+import { charsetError } from "@/lib/guest-charset";
 import { PhotoAddTile, PhotoTile } from "@/components/admin/PhotoTiles";
 import { ReorderList, ReorderRow } from "@/components/ui/ReorderList";
 import type { RecipeSummary } from "@/lib/types";
@@ -116,6 +117,8 @@ export function MenuForm({ initialData }: Props) {
   const addQuickRecipe = async () => {
     const name = quickName.trim();
     if (!name) return;
+    const badChars = charsetError("Il nome della ricetta veloce", name);
+    if (badChars) { setError(badChars); return; }
     setCreatingQuick(true);
     setError(null);
     const res = await fetch("/api/recipes", {
@@ -140,6 +143,9 @@ export function MenuForm({ initialData }: Props) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError("Il nome del menu è obbligatorio"); return; }
+    // nome e descrizione finiscono nel menù per gli ospiti: stessi caratteri del PDF (lib/guest-charset.ts)
+    const badChars = charsetError("Il nome", name) ?? charsetError("La descrizione", description);
+    if (badChars) { setError(badChars); return; }
     setSaving(true);
     setError(null);
 

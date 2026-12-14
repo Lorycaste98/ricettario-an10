@@ -14,6 +14,7 @@
 
 import { type NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { charsetError } from "@/lib/guest-charset";
 import {
   recipeSummarySelect,
   flattenRecipe,
@@ -111,6 +112,8 @@ export async function POST(request: NextRequest) {
   };
 
   if (!b.name?.trim()) return err("Il campo 'name' è obbligatorio");
+  const badChars = charsetError("Il nome", b.name);
+  if (badChars) return err(badChars);
 
   // «zucchero» → «Zucchero» se il catalogo ha già quel nome (niente doppioni per le maiuscole)
   b.ingredients = await alignIngredientNames(b.ingredients);
