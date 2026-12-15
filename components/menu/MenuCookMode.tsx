@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LayoutGroup, MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronLeft, ChevronUp, PartyPopper, Pin, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronUp, PartyPopper, Pin, RotateCcw, X } from "lucide-react";
 import { clsx } from "clsx";
 import { formatMinutes, toStepKind } from "@/lib/types";
 import {
@@ -15,11 +15,11 @@ import {
 import { formatDaySpan, formatDayTime, formatSpan, formatWhen, readyStatus, type RecipeSchedule, type TimelineSegment } from "@/lib/cook-timeline";
 import { useLocalStore } from "@/lib/local-store";
 import { useRecipeProgress } from "@/lib/recipe-progress";
-import { addRecipe, finishRecipe, isCooking, isTimerStep, useCookingSession } from "@/lib/cooking-session";
+import { addRecipe, finishRecipe, isCooking, isTimerStep, removeRecipe, useCookingSession } from "@/lib/cooking-session";
 import { StartTimeEditor } from "@/components/menu/StartTimeEditor";
 import { StepEditor, StepTimeChip } from "@/components/menu/StepEditor";
 import type { StepChange } from "@/components/menu/CookPlanner";
-import { Modal } from "@/components/ui/Modal";
+import { ConfirmModal, Modal } from "@/components/ui/Modal";
 import { CurrentStep, StepNeeds } from "@/components/cooking/CurrentStep";
 import { StepTimer } from "@/components/cooking/StepTimer";
 import { An10Logo } from "@/components/brand/An10Logo";
@@ -418,6 +418,7 @@ function RecipeCookCard({
 }) {
   const log = useCookLog(recipe.id);
   const [allSteps, setAllSteps] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   // Passo aperto nell'editor (ora fissa e durata)
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -481,6 +482,17 @@ function RecipeCookCard({
     setDone(new Set());
     onCookedChange(false);
   };
+
+  // «Togli» = smettere di cucinarla (come nel pannello «Sto cucinando»): esce dalla fila, i passi
+  // fatti si azzerano e la card torna fra le «Da iniziare». Prima si poteva solo dalla fila in cima,
+  // che in questa pagina non c'è. Con un timer attivo si chiede conferma.
+  const removeNow = () => {
+    onMoved("todo");
+    setDone(new Set());
+    removeRecipe(recipe.id);
+  };
+  const hasActiveTimers = session.timers.some((t) => t.recipeId === recipe.id && t.status !== "done");
+  const removeCooking = () => (hasActiveTimers ? setConfirmRemove(true) : removeNow());
 
   // «Segna cucinata»: registra la cottura e, se era in «Sto cucinando», la toglie (finita)
   const markCooked = async () => {
@@ -698,9 +710,15 @@ function RecipeCookCard({
           </Button>
         )}
         <span className="flex-1" />
-        <IconButton size="row" label="Ricomincia" onClick={restart}>
-          <RotateCcw />
-        </IconButton>
+        {inSession ? (
+          <Button size="sm" variant="ghost" icon={<X />} onClick={removeCooking}>
+            Togli
+          </Button>
+        ) : (
+          <IconButton size="row" label="Ricomincia" onClick={restart}>
+            <RotateCcw />
+          </IconButton>
+        )}
         {step && (
           <Button size="sm" variant="secondary" icon={<PotIcon />} onClick={() => void markCooked()} loading={log.loading}>
             Segna cucinata
@@ -708,6 +726,17 @@ function RecipeCookCard({
         )}
       </div>
       {editor}
+      <ConfirmModal
+        open={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        onConfirm={() => {
+          setConfirmRemove(false);
+          removeNow();
+        }}
+        title="Togliere la ricetta?"
+        message={`«${recipe.name}» ha dei timer attivi: togliendola da «Sto cucinando» verranno annullati e i passi fatti si azzerano.`}
+        confirmLabel="Togli"
+      />
     </div>
   );
 }
