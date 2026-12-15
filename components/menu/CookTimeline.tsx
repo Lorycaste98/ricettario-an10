@@ -50,7 +50,7 @@ export interface LaneProgress {
  * - Toccando una ricetta si apre il suo pannello (`RecipePlanPanel`): passi, ore fisse, editor.
  *   Contenitore largo → a destra (entra scorrendo, la timeline si ridisegna stretta); medio → sotto.
  * - **Telefono** (contenitore < 600px): niente timeline né pannello, un'**agenda da leggere**
- *   (`PhoneAgenda`): «Adesso / Poi» e le ricette in ordine di inizio raggruppate per giorno; il tocco
+ *   (`PhoneAgenda`): «Adesso / Prossimi passi» e le ricette in ordine di inizio raggruppate per giorno; il tocco
  *   porta alla card in Cucina, dove restano le modifiche al volo (orari della ricetta, ora fissa e
  *   durata del passo). La pianificazione vera (timeline, trascinamento, pannello) è da iPad o PC.
  * - **Trascinare** solo con «Sposta orari» acceso: fuori da lì le barre non si muovono e la pagina
@@ -1004,7 +1004,7 @@ function BusyStrip({ planned, axis, scrollX, viewW }: { planned: Planned[]; axis
 // ─── Telefono: agenda da leggere ─────────────────────────────────────────────
 
 /**
- * 13.16 · Sul telefono il Programma è **informativo**: «Adesso / Poi» e le ricette in ordine di inizio,
+ * 13.16 · Sul telefono il Programma è **informativo**: «Adesso / Prossimi passi» e le ricette in ordine di inizio,
  * raggruppate per giorno, senza barre (una timeline larga 350px non si legge). Il tocco porta alla
  * card della ricetta nella vista Cucina, dove restano le modifiche al volo.
  */
@@ -1071,7 +1071,7 @@ function PhoneAgenda({
           )}
           {next.length > 0 && (
             <>
-              <p className={caption}>Poi</p>
+              <p className={caption}>Prossimi passi</p>
               <ul>{next.map(({ name, s }) => row(`n${name}${s.stepIdx}`, s.startsAt, name, s))}</ul>
             </>
           )}
