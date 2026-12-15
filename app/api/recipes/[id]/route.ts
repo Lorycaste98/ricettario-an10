@@ -6,6 +6,7 @@
 
 import { type NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { charsetError } from "@/lib/guest-charset";
 import {
   recipeDetailSelect,
   flattenRecipe,
@@ -74,6 +75,10 @@ export async function PUT(
     steps?: StepInput[];
     photos?: { url: string; order?: number }[];
   };
+
+  // il nome finisce nel menù per gli ospiti: solo caratteri che il PDF sa disegnare
+  const badChars = charsetError("Il nome", b.name);
+  if (badChars) return err(badChars);
 
   // Verifica esistenza
   const exists = await db.recipe.findUnique({ where: { id: recipeId }, select: { id: true } });

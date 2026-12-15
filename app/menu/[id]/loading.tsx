@@ -11,7 +11,15 @@ export default function MenuDetailLoading() {
     <>
       <PageLoader />
       <div className="flex flex-col gap-4" aria-busy>
-        <span className={`${backLinkCls} w-36`} aria-hidden />
+        <div className="flex items-center justify-between gap-3">
+          <span className={`${backLinkCls} w-36`} aria-hidden />
+          {/* azioni della testata (PDF, «⋯»): quadrati come i bottoni veri */}
+          <div className="flex gap-2">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Skeleton key={i} className="size-(--h-sm)" />
+            ))}
+          </div>
+        </div>
         <div className="flex items-center gap-3">
           <Skeleton className="size-14 shrink-0" />
           <div className="flex flex-1 flex-col gap-2">
@@ -31,6 +39,8 @@ export default function MenuDetailLoading() {
                   <div className="flex flex-1 flex-col gap-1.5">
                     <Skeleton className="h-4 w-1/2" />
                     <Skeleton className="h-3 w-1/3" />
+                    {/* stretto: «Inizia …» va su una riga sua */}
+                    <Skeleton className="h-5 w-2/5 rounded-full @min-[620px]:hidden" />
                   </div>
                 </div>
               ))}

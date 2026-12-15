@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Modalità cucina · programma v2</title>
+<!--
+  Modalità cucina, parte «programma», v2 (15/12/2026) dopo le risposte su v1 (9-cucina-programma.html):
+  base A, ma senza colonna dei nomi (il nome sta sopra la sua barra e la segue scorrendo), ore vuote piegate,
+  attese sottili, striscia «Mani occupate», pannello della ricetta che entra da destra (in verticale sale dal basso).
+  Regola degli orari «il più tardi possibile»: vedi schedule().
+  Schermate (hash): #mini  iPad mini orizzontale, nessuna ricetta scelta
+                    #mini-pannello  stessa, con «Brodo di cappone» aperta e l'ora del primo passo in modifica
+                    #mini-verticale  iPad mini verticale con il dettaglio dal basso
+                    #telefono  versione compatta con la mappa   #telefono-passo  foglio della ricetta
+  È interattivo: tocca una corsia per aprire/chiudere il pannello.
+-->
+<style>
+:root{
+  --blu-950:oklch(25% 0.038 228);--blu-800:oklch(40% 0.075 228);--blu-700:oklch(52% 0.091 228);--blu-600:oklch(55.5% 0.107 228.5);
+  --blu-300:oklch(83.5% 0.062 222);--blu-250:oklch(78.8% 0.041 226);--blu-200:oklch(86% 0.028 226);--blu-150:oklch(91% 0.021 224);
+  --blu-120:oklch(91.7% 0.026 224);--blu-100:oklch(94.3% 0.019 225);--blu-50:oklch(98% 0.006 224);--sfondo:oklch(96.8% 0.013 224);
+  --grigio:oklch(51% 0.038 226);--grigio-chiaro:oklch(65% 0.034 225);--nav-ink:oklch(92.3% 0.027 221);--nav-muted:oklch(80% 0.05 223);
+  --arancio:oklch(64.4% 0.192 41.7);--arancio-pieno:oklch(57.5% 0.19 41.7);--arancio-50:oklch(96.7% 0.019 55);
+  --giallo-100:oklch(96.1% 0.068 96.6);--giallo-400:oklch(88.3% 0.165 92);--giallo-ink:oklch(49% 0.1 85);--ambra:oklch(53.1% 0.119 65);
+  --cottura-50:oklch(92% 0.05 50);--cottura-ink:oklch(50% 0.15 42);
+  --verde:oklch(49% 0.106 154);--verde-50:oklch(94% 0.04 154);--rosa:oklch(53.9% 0.193 6.5);--rosa-50:oklch(95% 0.03 6);--rosa-200:oklch(85% 0.08 6);
+  --pad:clamp(.875rem,2vw,1.25rem);--gap:clamp(.75rem,1.4vw,1rem);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--sfondo);color:var(--blu-950);font:15px/1.4 -apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+.tab{font-variant-numeric:tabular-nums}
+svg.i{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.shell{display:flex;height:100vh}
+.rail{width:84px;flex:none;background:var(--blu-800);color:var(--nav-ink);display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:1rem 0}
+.rail .it{width:64px;height:58px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--nav-muted)}
+.rail .it.on{background:var(--arancio-pieno);color:#fff}
+.rail .it i{width:22px;height:22px;border:2px solid currentColor;border-radius:6px;display:block}
+.main{flex:1;min-width:0;padding:1.1rem 1.5rem;display:flex;flex-direction:column;gap:var(--gap);overflow:hidden}
+.back{display:inline-flex;align-items:center;gap:.3em;height:32px;padding:0 .75em 0 .5em;border:1px solid var(--blu-200);border-radius:10px;background:#fff;font-size:14px;font-weight:600;align-self:flex-start}
+.head{display:flex;align-items:center;gap:.8rem}
+.thumb{width:52px;height:52px;border-radius:12px;background:var(--arancio-50);color:var(--cottura-ink);display:flex;align-items:center;justify-content:center}
+.thumb svg{width:28px;height:28px}
+h1{font-size:26px;line-height:1.15}
+.meta{color:var(--grigio);font-size:13px}
+.seg{display:inline-flex;background:var(--blu-120);border-radius:12px;padding:3px;gap:2px}
+.seg button{height:34px;padding:0 1em;border-radius:9px;font-size:14px;font-weight:600;color:var(--blu-800)}
+.seg button.on{background:#fff;box-shadow:0 1px 2px oklch(25% .038 228/.12);color:var(--blu-950)}
+.seg.sm button{height:28px;font-size:13px;padding:0 .8em}
+.row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.card{background:#fff;border:1px solid var(--blu-150);border-radius:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4em;height:38px;padding:0 1em;border-radius:12px;font-weight:600;font-size:14px;white-space:nowrap}
+.btn.sec{background:#fff;border:1px solid var(--blu-200)}
+.btn.ton{background:var(--blu-120);color:var(--blu-800)}
+.btn.pri{background:var(--arancio-pieno);color:#fff}
+.btn.txt{color:var(--blu-700);padding:0 .4em}
+.btn.on{background:var(--blu-800);color:#fff;border-color:var(--blu-800)}
+.chip{display:inline-flex;align-items:center;gap:.35em;height:26px;padding:0 .7em;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.chip.ok{background:var(--blu-100);color:var(--blu-800)}
+.chip.early{background:var(--blu-100);color:var(--blu-800)}
+.chip.late{background:var(--rosa-50);color:var(--rosa);border:1px solid var(--rosa-200)}
+.chip.time{background:var(--giallo-100);color:var(--giallo-ink)}
+.chip.pin{background:var(--blu-800);color:#fff}
+.kind{display:inline-flex;align-items:center;gap:.3em;height:22px;padding:0 .55em;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.kind.P{background:var(--blu-120);color:var(--blu-800)}.kind.C{background:var(--cottura-50);color:var(--cottura-ink)}.kind.W{background:var(--giallo-100);color:var(--giallo-ink)}
+.seg-P{background:var(--blu-700)}.seg-C{background:var(--cottura-ink)}.seg-W{background:var(--giallo-400)}
+.legend{display:flex;gap:.8rem;font-size:12px;color:var(--grigio)}
+.legend span{display:inline-flex;align-items:center;gap:.3em}
+.legend b{width:10px;height:10px;border-radius:3px;display:inline-block}
+.summary{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding:.7rem var(--pad)}
+.summary .big{font-weight:700;font-size:16px}
+/* ── pannello ── */
+.panel{width:360px;flex:none;display:flex;flex-direction:column;overflow:hidden}
+.ph{display:flex;align-items:flex-start;gap:.5rem;padding:var(--pad) var(--pad) .6rem}
+.ph h3{font-size:19px;line-height:1.2;flex:1}
+.x{width:36px;height:36px;border-radius:99px;display:flex;align-items:center;justify-content:center;color:var(--blu-800);background:var(--blu-100)}
+.pbody{padding:0 var(--pad) var(--pad);display:flex;flex-direction:column;gap:.7rem;overflow:auto;min-height:0}
+.note{font-size:12.5px;color:var(--grigio);line-height:1.35}
+.steps{display:flex;flex-direction:column}
+.stp{display:grid;grid-template-columns:62px 1fr auto;gap:.55rem;align-items:start;padding:.55rem 0;border-bottom:1px solid var(--blu-100)}
+.stp .t{font-weight:700;font-size:14px;line-height:1.15}
+.stp .t small{display:block;font-weight:600;font-size:11px;color:var(--grigio)}
+.stp .tx{font-size:14px;line-height:1.3}
+.stp .tx .kind{margin-top:4px}
+.pinb{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--blu-700);border:1px solid var(--blu-200);background:#fff}
+.pinb.on{background:var(--blu-800);color:#fff;border-color:var(--blu-800)}
+.gaprow{display:flex;align-items:center;gap:.5rem;padding:.4rem 0 .4rem 62px;font-size:12.5px;color:var(--grigio);border-bottom:1px solid var(--blu-100)}
+.gaprow i{flex:1;border-top:1.5px dashed var(--blu-250)}
+.editor{background:var(--blu-50);border:1px solid var(--blu-200);border-radius:12px;padding:.7rem;display:flex;flex-direction:column;gap:.55rem;margin:.3rem 0 .2rem}
+.dayp{display:flex;align-items:center;justify-content:space-between;background:var(--blu-100);border-radius:12px;padding:3px}
+.dayp b{font-size:14px}
+.ib{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--blu-800)}
+.timef{height:46px;border:1px solid var(--blu-200);border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700}
+.edrow{display:flex;gap:.5rem;justify-content:flex-end}
+.out{font-size:12.5px;color:var(--grigio);line-height:1.4}.out svg{vertical-align:-2px}
+/* ── telefono ── */
+.phone{width:100vw;height:100vh;display:flex;flex-direction:column;position:relative}
+.pmain{flex:1;overflow:hidden;padding:.75rem 1rem;display:flex;flex-direction:column;gap:.7rem}
+.tabbar{height:78px;background:var(--blu-800);display:flex;justify-content:space-around;align-items:flex-start;padding-top:8px}
+.tabbar div{width:64px;height:50px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;color:var(--nav-muted)}
+.tabbar div.on{background:var(--arancio-pieno);color:#fff}
+.tabbar i{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:block}
+.rl{display:grid;grid-template-columns:1fr auto;gap:.15rem .5rem;padding:.6rem .8rem;border-bottom:1px solid var(--blu-100);align-items:center}
+.rl:last-child{border-bottom:0}
+.rl .nm{font-weight:700;font-size:14.5px}
+.rl .st{font-size:12px;color:var(--grigio)}
+.rl .st.late{color:var(--rosa);font-weight:600}
+.track{grid-column:1/-1;position:relative;height:6px;border-radius:99px;background:var(--blu-100);margin-top:3px}
+.track b{position:absolute;top:0;bottom:0;border-radius:99px;background:var(--blu-700)}
+.track b.late{background:var(--rosa)}
+.track i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--blu-950);right:0}
+.scrim{position:absolute;inset:0;z-index:10;background:oklch(25% .038 228/.45)}
+.sheet{position:absolute;z-index:11;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:.5rem 1rem 1.6rem;display:flex;flex-direction:column;gap:.6rem;max-height:88%}
+.grab{width:40px;height:5px;border-radius:99px;background:var(--blu-250);align-self:center}
+/* ── v2 · binari ── */
+.prog{flex:1;min-height:0;display:flex;gap:0;overflow:hidden}
+.prog.vert{flex-direction:column}
+.tl{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.scroller{flex:1;min-height:0;overflow:auto;position:relative;scroll-behavior:smooth}
+.canvas{position:relative}
+.side{flex:none;width:0;overflow:hidden;transition:width .3s cubic-bezier(.2,.8,.2,1)}
+.side.open{width:376px}
+.side>.inner{width:360px;margin-left:16px;height:100%;transform:translateX(24px);opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.side.open>.inner{transform:none;opacity:1}
+.prog.vert .side{width:auto;height:0;transition:height .3s cubic-bezier(.2,.8,.2,1)}
+.prog.vert .side.open{height:47%}
+.prog.vert .side>.inner{width:auto;margin:12px 0 0;transform:translateY(24px)}
+.prog.vert .side.open>.inner{transform:none}
+@media (prefers-reduced-motion:reduce){.side,.side>.inner{transition:none}}
+.inner .panel{width:auto;height:100%}
+.axis{position:sticky;top:0;z-index:4;background:#fff;height:50px;border-bottom:1px solid var(--blu-150)}
+.dayb{position:absolute;top:0;bottom:0}
+.dayb.alt{background:var(--blu-50)}
+.dayb .dl{position:absolute;top:6px;left:8px;font-size:12px;font-weight:700;white-space:nowrap}
+.tk{position:absolute;top:28px;font-size:11px;color:var(--grigio);white-space:nowrap;transform:translateX(-50%)}
+.gl{position:absolute;top:0;bottom:0;border-left:1px solid var(--blu-100)}
+.fold{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(-45deg,var(--blu-100) 0 4px,#fff 4px 9px);border-left:1px solid var(--blu-200);border-right:1px solid var(--blu-200)}
+.fold span{position:absolute;top:27px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:700;color:var(--grigio);background:#fff;padding:0 3px;border-radius:4px;white-space:nowrap}
+.load{position:relative;height:40px;border-bottom:1px solid var(--blu-150);background:#fff}
+.load .lb{position:absolute;left:8px;top:4px;font-size:11px;font-weight:700;color:var(--grigio);z-index:2;background:#ffffffd9;padding:0 3px;border-radius:4px}
+.load b{position:absolute;bottom:0;background:var(--blu-250)}
+.load b.l2{background:var(--blu-600)}.load b.l3{background:var(--blu-800)}
+.load .pk{position:absolute;top:3px;font-size:11px;font-weight:700;color:var(--blu-800);white-space:nowrap;transform:translateX(-50%);background:#fff;padding:0 4px;border-radius:5px;border:1px solid var(--blu-200)}
+.ln{position:absolute;left:0;right:0;border-bottom:1px solid var(--blu-100);cursor:pointer}
+.ln.sel{background:var(--blu-100)}
+.ln:hover{background:var(--blu-50)}.ln.sel:hover{background:var(--blu-100)}
+.lbl{position:absolute;top:6px;font-size:13.5px;font-weight:700;white-space:nowrap;display:flex;align-items:center;gap:.35em;line-height:1.1}
+.lbl small{font-weight:600;font-size:12px;color:var(--grigio)}
+.lbl small.late{color:var(--rosa)}
+.lbl svg{width:13px;height:13px;color:var(--blu-700)}
+.trk{position:absolute;height:20px}
+.sg{position:absolute;top:0;height:20px;border-right:1.5px solid #fff}
+.sg.P{background:var(--blu-700)}.sg.C{background:var(--cottura-ink)}
+.sg.W{top:7px;height:6px;background:var(--giallo-400);border-right:0}
+.sg.first{border-top-left-radius:6px;border-bottom-left-radius:6px}.sg.last{border-top-right-radius:6px;border-bottom-right-radius:6px;border-right:0}
+.sg.W.first{border-radius:3px 0 0 3px}.sg.W.last{border-radius:0 3px 3px 0}
+.ps{position:absolute;top:9px;height:0;border-top:2px dotted var(--blu-250)}
+.ps span{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10.5px;font-weight:600;color:var(--grigio);white-space:nowrap}
+.pm{position:absolute;top:2px;width:16px;height:16px;border-radius:99px;background:var(--blu-950);color:#fff;display:flex;align-items:center;justify-content:center;transform:translateX(-8px);z-index:2;box-shadow:0 0 0 2px #fff}
+.pm svg{width:9px;height:9px;stroke-width:2.6}
+.trk.late .sg.last{box-shadow:0 0 0 2px var(--rosa)}
+.vl{position:absolute;top:0;bottom:0;width:2px;z-index:3;pointer-events:none}
+.vl.now{background:var(--blu-600)}.vl.serve{background:var(--blu-950)}
+.flag{position:absolute;z-index:5;font-size:11px;font-weight:700;color:#fff;padding:1px 6px;border-radius:6px;white-space:nowrap;top:3px}
+.flag.now{background:var(--blu-600)}.flag.serve{background:var(--blu-950)}
+.hint{font-size:12.5px;color:var(--grigio);padding:.45rem var(--pad);border-top:1px solid var(--blu-150);background:#fff}
+/* telefono · mappa */
+.map{position:relative}
+.mrow{position:relative;height:38px;border-bottom:1px solid var(--blu-100)}
+.mrow .mn{position:absolute;left:.8rem;right:.8rem;top:4px;display:flex;justify-content:space-between;gap:.5rem;font-size:13px;font-weight:700;white-space:nowrap}
+.mrow .mn small{font-size:11.5px;font-weight:600;color:var(--grigio)}
+.mrow .mn small.late{color:var(--rosa)}
+.mrow .mn>*{position:relative;z-index:4;background:#fff;padding:0 3px;border-radius:4px}
+.mrow .trk{height:10px;top:23px}
+.mrow .sg{height:10px}.mrow .sg.W{top:3px;height:4px}
+.mrow .ps{top:4px;border-top-width:1.5px}
+.mrow .ps span{display:none}
+.maxis{position:relative;height:22px;border-bottom:1px solid var(--blu-150);background:var(--blu-50)}
+.maxis .tk{top:5px;font-size:10.5px}
+.maxis .fold span{top:4px;font-size:9.5px}
+.lday{padding:.55rem var(--pad);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--grigio);background:var(--blu-50);border-bottom:1px solid var(--blu-150);display:flex;justify-content:space-between}
+.li{display:grid;grid-template-columns:52px 1fr auto;gap:.7rem;align-items:center;padding:.5rem var(--pad);border-bottom:1px solid var(--blu-100)}
+.li .t{font-weight:700}
+.li .r{font-size:12px;font-weight:700;color:var(--blu-700)}
+.li .tx{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li.past .t,.li.past .tx{color:var(--grigio)}
+.li.past .r{color:var(--grigio)}
+.li .ck{color:var(--verde)}
+.gantt{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;overflow:hidden}
+.gtool{display:flex;align-items:center;gap:.5rem .7rem;padding:.7rem var(--pad);border-bottom:1px solid var(--blu-150);flex-wrap:wrap}
+.gtool h2{font-size:18px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const SVG = {
+  pin:'<line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>', l:'<path d="m15 18-6-6 6-6"/>', r:'<path d="m9 18 6-6-6-6"/>',
+  undo:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',
+  move:'<path d="m18 8 4 4-4 4M2 12h20M6 8l-4 4 4 4"/>', check:'<path d="M20 6 9 17l-5-5"/>',
+  pot:'<path d="M2 12h20M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M4 8l16-4M8.86 6.78l-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/>',
+};
+const ic = (n, cls='') => `<svg class="i ${cls}" viewBox="0 0 24 24">${SVG[n]}</svg>`;
+
+// ── dati: cena di sabato 19/12/2026, servizio alle 20:00, «adesso» = 16:40 ──
+const D = (d,h,m=0) => new Date(2026,11,d,h,m);
+const SERVE = D(19,20), NOW = D(19,16,40);
+const KIND = {P:'Preparazione',C:'Cottura',W:'Attesa'};
+const RECIPES = [
+  {n:"Pane all'acqua", steps:[["Impasta farina, acqua e lievito",20,'P'],["Prima lievitazione",720,'W'],["Forma le pagnotte",15,'P'],["Seconda lievitazione",90,'W'],["Cuoci in forno a 230°",45,'C']], anchors:{4:D(19,10)}},
+  {n:"Vitello tonnato", steps:[["Cuoci il girello nel brodo",60,'C'],["Lascia raffreddare nel brodo",180,'W'],["Frulla la salsa tonnata",20,'P'],["Affetta e componi i piatti",10,'P']], anchors:{0:D(18,17),3:D(19,19,30)}},
+  {n:"Tiramisù", steps:[["Monta tuorli e zucchero",15,'P'],["Unisci il mascarpone",10,'P'],["Componi gli strati",15,'P'],["Riposo in frigo",240,'W']], anchors:{2:D(19,12)}},
+  {n:"Brodo di cappone", steps:[["Pulisci cappone e verdure",20,'P'],["Sobbolle piano",180,'C'],["Filtra e sgrassa",20,'P']], anchors:{0:D(18,21)}},
+  {n:"Roastbeef", steps:[["Rosola su tutti i lati",15,'C'],["Forno a 200°",50,'C'],["Riposo sotto alluminio",60,'W'],["Affetta sottile",10,'P']], anchors:{}},
+  {n:"Torta di mele", steps:[["Impasto e mele",20,'P'],["Forno a 180°",45,'C'],["Raffredda",60,'W']], anchors:{0:D(19,18,30)}},
+  {n:"Cipolline in agrodolce", steps:[["Pela le cipolline",20,'P'],["Cuoci con aceto e zucchero",40,'C']], anchors:{}},
+  {n:"Patate al forno", steps:[["Pela e taglia",20,'P'],["Forno a 200°",60,'C']], anchors:{}},
+  {n:"Salsa verde", steps:[["Trita prezzemolo e capperi",15,'P'],["Riposo",30,'W']], anchors:{}},
+];
+
+/* Regola proposta (v2, 15/12/2026), «il più tardi possibile»:
+   - ogni ricetta deve essere pronta al servizio: i passi senza ora fissa si mettono il più tardi possibile,
+     ognuno attaccato a quello dopo (come oggi);
+   - un passo con l'ora fissa resta lì. Quelli PRIMA si spostano con lui (devono venire prima); quelli DOPO non si
+     muovono: fra lui e il passo dopo resta una PAUSA (= «mi porto avanti»);
+   - un'attesa (lievitazione, riposo, raffreddamento) resta attaccata al passo prima: comincia quando lui finisce;
+   - se un passo fisso finisce dopo l'inizio del passo seguente, quello e i successivi slittano: la ricetta è pronta
+     dopo il servizio (avviso rosa). Il vecchio cookStartAt = ora fissa sul passo 1. */
+function schedule(r){
+  const n=r.steps.length, mins=r.steps.map(s=>s[1]), kinds=r.steps.map(s=>s[2]), pins=r.anchors;
+  const blocks=[];
+  for (let i=0;i<n;i++){
+    if (i>0 && kinds[i]==='W' && pins[i]===undefined) blocks[blocks.length-1].idx.push(i);
+    else blocks.push({idx:[i]});
+  }
+  blocks.forEach(b=>{ b.dur=b.idx.reduce((a,i)=>a+mins[i],0); b.pin=pins[b.idx[0]]; });
+  let target=SERVE;
+  for (let k=blocks.length-1;k>=0;k--){ const b=blocks[k]; b.start = b.pin ?? new Date(target-b.dur*6e4); target=b.start; }
+  const gaps={}, conflicts={}, starts=new Array(n); let prevEnd=null;
+  blocks.forEach(b=>{
+    if (prevEnd && b.start<prevEnd){ if (b.pin) conflicts[b.idx[0]]=(prevEnd-b.start)/6e4; b.start=new Date(prevEnd); }
+    if (prevEnd && b.start>prevEnd) gaps[b.idx[0]]=(b.start-prevEnd)/6e4;
+    let t=b.start; b.idx.forEach(i=>{ starts[i]=t; t=new Date(t.getTime()+mins[i]*6e4); });
+    prevEnd=t;
+  });
+  return {start:starts[0], end:prevEnd, starts, mins, gaps, conflicts, manual:Object.keys(pins).length>0};
+}
+const S = RECIPES.map(r=>({...r, ...schedule(r)}));
+const byStart = [...S].sort((a,b)=>a.start-b.start);
+
+const pad = n=>String(n).padStart(2,'0');
+const hm = d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const DAYS = ['dom','lun','mar','mer','gio','ven','sab'], DAYL=['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+const same = (a,b)=>a.toDateString()===b.toDateString();
+const wd = d=> same(d,SERVE) ? hm(d) : `${DAYS[d.getDay()]} ${hm(d)}`;
+const dur = m=>{ m=Math.round(m); const h=Math.floor(m/60), r=m%60; return h? (r? `${h} h ${r}`:`${h} h`) : `${r} min`; };
+const late = s=>(s.end-SERVE)>0;
+function status(s){
+  const diff=(s.end-SERVE)/6e4;
+  if (diff>0) return {cls:'late', txt:`pronta alle ${wd(s.end)} · ${dur(diff)} dopo il servizio`};
+  if (diff===0) return {cls:'ok', txt:`pronta per il servizio`};
+  return {cls:'early', txt:`pronta ${same(s.end,SERVE)?'alle ':''}${wd(s.end)} · ${dur(-diff)} prima`};
+}
+const counts = ()=>{ let ok=0,early=0,lt=0; S.forEach(s=>{const d=s.end-SERVE; d===0?ok++:d<0?early++:lt++;}); return {ok,early,lt}; };
+const summaryChips = ()=>{ const c=counts(); return `<span class="chip ok">${ic('check')} ${c.ok} pronte alle 20:00</span><span class="chip early">${c.early} pronte prima</span>${c.lt?`<span class="chip late">${c.lt} dopo il servizio</span>`:''}`; };
+
+/* ── asse del tempo con le ore vuote «piegate» ──
+   Ore senza niente da fare (solo attese o niente) più lunghe di 3 h diventano una piega larga FOLD px: la notte fra
+   venerdì e sabato non schiaccia più le barre brevi. */
+function makeAxis(width, FOLD=44){
+  const ends = S.map(s=>s.end), sts = S.map(s=>s.start);
+  const hr = 36e5, floorH = t=>new Date(Math.floor(t/hr)*hr), ceilH = t=>new Date(Math.ceil(t/hr)*hr);
+  const from = floorH(Math.min(...sts)-30*6e4), to = ceilH(Math.max(SERVE, ...ends)+30*6e4);
+  let act=[]; S.forEach(s=>s.starts.forEach((t,j)=>{ if (s.steps[j][2]!=='W') act.push([t-45*6e4, t.getTime()+(s.mins[j]+45)*6e4]); }));
+  act.push([NOW-30*6e4, +to]);
+  act.sort((a,b)=>a[0]-b[0]);
+  const merged=[]; act.forEach(a=>{ const m=merged[merged.length-1]; if (m && a[0]<=m[1]) m[1]=Math.max(m[1],a[1]); else merged.push([...a]); });
+  const folds=[];
+  for (let k=1;k<merged.length;k++){ const a=+ceilH(merged[k-1][1]), b=+floorH(merged[k][0]); if (b-a>=3*hr) folds.push([a,b]); }
+  const pieces=[]; let t=+from;
+  folds.forEach(f=>{ pieces.push({t0:t,t1:f[0],fold:false}); pieces.push({t0:f[0],t1:f[1],fold:true}); t=f[1]; });
+  pieces.push({t0:t,t1:+to,fold:false});
+  const linMin = pieces.filter(p=>!p.fold).reduce((a,p)=>a+(p.t1-p.t0)/6e4,0);
+  const px = (width-FOLD*folds.length)/linMin;
+  let x0=0; pieces.forEach(p=>{ p.x0=x0; p.w = p.fold?FOLD:(p.t1-p.t0)/6e4*px; x0+=p.w; });
+  const x = d=>{ const v=+d; if (v<=from) return 0; for (const p of pieces) if (v<=p.t1) return p.x0 + (p.fold ? (v-p.t0)/(p.t1-p.t0)*FOLD : (v-p.t0)/6e4*px); return width; };
+  return {from,to,x,px,pieces,width};
+}
+
+function axisHtml(A, {mini=false}={}){
+  let h='';
+  const d0=new Date(A.from.getFullYear(),A.from.getMonth(),A.from.getDate());
+  for (let d=d0,k=0; d<A.to; d=new Date(d.getTime()+864e5),k++){
+    const a=A.x(Math.max(+d,+A.from)), b=A.x(Math.min(d.getTime()+864e5,+A.to));
+    const f=A.pieces.find(p=>p.fold && +d>p.t0 && +d<p.t1), lx=f? f.x0+f.w-a+6 : 8;
+    if (!mini) h+=`<div class="dayb ${k%2?'':'alt'}" style="left:${a}px;width:${b-a}px"><span class="dl" style="left:${lx}px">${DAYL[d.getDay()]} ${d.getDate()}</span></div>`;
+  }
+  const minGap = mini?34:46;
+  const step=[1,2,3,4,6].find(s=>s*60*A.px>=minGap);
+  A.pieces.forEach(p=>{
+    if (p.fold){ h+=`<div class="fold" style="left:${p.x0}px;width:${p.w}px"><span>${mini?'':'≈ '}${dur((p.t1-p.t0)/6e4).replace(' h','h')}</span></div>`; return; }
+    for (let t=Math.ceil(p.t0/36e5)*36e5; t<=p.t1; t+=36e5){
+      const dt=new Date(t), xx=A.x(dt);
+      if (dt.getHours()%step || xx-p.x0<16 || p.x0+p.w-xx<16) continue;
+      h+=`<span class="tk tab" style="left:${xx}px">${mini?dt.getHours():hm(dt)}</span>`;
+    }
+  });
+  return h;
+}
+
+function track(s, A, offset=0){
+  const x0=A.x(s.start); let h='';
+  s.starts.forEach((t,j)=>{
+    if (s.gaps[j]){ const gs=new Date(t-s.gaps[j]*6e4), a=A.x(gs)-x0, b=A.x(t)-x0; h+=`<div class="ps" style="left:${a}px;width:${b-a}px">${b-a>86?`<span>pausa ${dur(s.gaps[j])}</span>`:''}</div>`; }
+    const k=s.steps[j][2], a=A.x(t)-x0, b=A.x(new Date(t.getTime()+s.mins[j]*6e4))-x0;
+    const prevGap = j===0 || s.gaps[j], nextGap = j===s.steps.length-1 || s.gaps[j+1];
+    h+=`<div class="sg ${k} ${prevGap?'first':''} ${nextGap?'last':''}" style="left:${a}px;width:${Math.max(3,b-a)}px"></div>`;
+    if (s.anchors[j]!==undefined && !offset) h+=`<span class="pm" style="left:${a}px">${ic('pin')}</span>`;
+  });
+  return `<div class="trk ${late(s)?'late':''}" style="left:${x0+offset}px;width:${A.x(s.end)-x0}px">${h}</div>`;
+}
+
+function loadStrip(A){
+  let h='', peak={c:0,t:null};
+  for (let t=+A.from; t<+A.to; t+=5*6e4){
+    let c=0; S.forEach(s=>s.starts.forEach((st,j)=>{ if (s.steps[j][2]==='P' && st<=t && t<st.getTime()+s.mins[j]*6e4) c++; }));
+    if (!c) continue;
+    if (c>peak.c) peak={c,t:new Date(t)};
+    const a=A.x(new Date(t)), b=A.x(new Date(t+5*6e4));
+    h+=`<b class="l${Math.min(3,c)}" style="left:${a}px;width:${Math.max(1,b-a)}px;height:${Math.min(4,c)*8}px"></b>`;
+  }
+  if (peak.c>1) h+=`<span class="pk tab" style="left:${Math.min(A.width-70,A.x(peak.t))}px">${hm(peak.t)} · ${peak.c} insieme</span>`;
+  return `<div class="load"><span class="lb">Mani occupate</span>${h}</div>`;
+}
+
+const LH = 46;
+function timeline(width, {sel, zoom='tutto'}={}){
+  const A = makeAxis(width);
+  let lanes='';
+  byStart.forEach((s,i)=>{
+    const st=status(s), x0=A.x(s.start), x1=A.x(s.end);
+    lanes+=`<div class="ln ${s.n===sel?'sel':''}" data-n="${s.n}" style="top:${i*LH}px;height:${LH}px">
+      <span class="lbl" data-x0="${x0}" data-x1="${x1}" style="left:${Math.max(8,x0)}px">${s.n} <small class="tab ${st.cls==='late'?'late':''}">${wd(s.start)} → ${wd(s.end)}</small></span>
+      <div style="position:absolute;left:0;right:0;top:24px">${track(s,A)}</div></div>`;
+  });
+  const H = byStart.length*LH;
+  const lines = `<div class="vl now" style="left:${A.x(NOW)}px"></div><div class="vl serve" style="left:${A.x(SERVE)}px"></div>`;
+  return `<div class="card tl">
+    <div class="gtool"><h2>Programma</h2>
+      <div class="legend"><span><b class="seg-P"></b>Preparazione</span><span><b class="seg-C"></b>Cottura</span><span><b class="seg-W" style="height:4px"></b>Attesa</span><span><b style="border-top:2px dotted var(--blu-250);height:0;border-radius:0"></b>Pausa</span></div>
+      <span style="flex:1"></span>
+      <div class="seg sm"><button class="${zoom==='tutto'?'on':''}">Tutto</button><button class="${zoom==='sabato'?'on':''}">Sabato</button><button>Prossime 4 ore</button></div>
+      <button class="btn sec">${ic('move')} Sposta orari</button></div>
+    <div class="scroller"><div class="canvas" style="width:${width}px">
+      <div class="axis">${axisHtml(A)}<span class="flag now tab" style="left:${A.x(NOW)}px;transform:translateX(-100%);margin-left:-4px;top:27px">Adesso ${hm(NOW)}</span><span class="flag serve tab" style="left:${A.x(SERVE)}px;transform:translateX(-100%);margin-left:-4px">Servizio ${hm(SERVE)}</span></div>
+      ${loadStrip(A)}
+      <div style="position:relative;height:${H}px">${A.pieces.filter(p=>p.fold).map(p=>`<div class="fold" style="left:${p.x0}px;width:${p.w}px;opacity:.55"></div>`).join('')}${lanes}${lines}</div>
+    </div></div>
+  </div>`;
+}
+
+// ── pannello della ricetta ──
+function panel(name, editIdx, {sheet=false}={}){
+  const s=S.find(r=>r.n===name), st=status(s);
+  let list='';
+  s.starts.forEach((t,j)=>{
+    if (s.gaps[j]) list+=`<div class="gaprow"><i></i>pausa ${dur(s.gaps[j])}<i></i></div>`;
+    const pinned=s.anchors[j]!==undefined, day=same(t,SERVE)?'':DAYS[t.getDay()]+' '+t.getDate();
+    list+=`<div class="stp"><div class="t tab">${day?`<small>${day}</small>`:''}${hm(t)}</div>
+      <div class="tx">${s.steps[j][0]}<div class="row" style="gap:.35rem"><span class="kind ${s.steps[j][2]}" style="margin-top:4px">${KIND[s.steps[j][2]]} · ${dur(s.mins[j])}</span>${pinned?`<span class="chip pin" style="height:22px;font-size:11.5px;margin-top:4px">${ic('pin')} ora fissa</span>`:''}</div></div>
+      <button class="pinb ${pinned?'on':''}" title="${pinned?'Ora fissa':'Fissa l’ora di questo passo'}">${ic('pin')}</button></div>`;
+    if (j===editIdx){
+      const end=new Date(t.getTime()+s.mins[j]*6e4), g=s.gaps[j+1];
+      list+=`<div class="editor"><b style="font-size:14px">Ora di «${s.steps[j][0]}»</b>
+        <div class="dayp"><span class="ib">${ic('l')}</span><b>${DAYL[t.getDay()]} ${t.getDate()} dicembre</b><span class="ib">${ic('r')}</span></div>
+        <div class="timef tab">${hm(t)}</div>
+        <div class="out">${ic('clock')} Finisce alle <b class="tab" style="color:var(--blu-950)">${wd(end)}</b>. ${g?`Il passo dopo resta dov’era: in mezzo <b>pausa di ${dur(g)}</b>.`:''}${j>0?' I passi prima si spostano con lui.':''}</div>
+        <button class="btn txt" style="align-self:flex-start">${ic('undo')} Togli l’ora fissa</button>
+        <div class="edrow"><button class="btn sec">Annulla</button><button class="btn pri">Salva</button></div></div>`;
+    }
+  });
+  return `<div class="${sheet?'':'card panel'}" style="${sheet?'display:flex;flex-direction:column;gap:.5rem;min-height:0':''}">
+    <div class="ph" style="${sheet?'padding:0':''}"><div style="flex:1"><h3>${s.n}</h3><div class="meta tab" style="margin-top:3px;${st.cls==='late'?'color:var(--rosa);font-weight:600':''}">${wd(s.start)} → ${wd(s.end)} · ${st.txt}</div></div><button class="x" data-close>${ic('x')}</button></div>
+    <div class="pbody" style="${sheet?'padding:0':''}">
+      <div class="note">Tocca ${ic('pin')} per dare un’ora fissa a un passo, anche il giorno prima per portarti avanti. Gli altri passi restano pronti per il servizio; quelli prima si spostano con lui.</div>
+      <div class="steps">${list}</div>
+    </div></div>`;
+}
+
+const rail = ()=>`<nav class="rail"><div class="it" style="color:#fff;font-weight:800;font-size:20px">10</div>${['Ricette','Menù','Cerca','Preferiti','Andrea'].map((t,i)=>`<div class="it ${i===1?'on':''}"><i></i>${t}</div>`).join('')}</nav>`;
+const header = ()=>`
+  <div class="row" style="justify-content:space-between;gap:.6rem 1rem">
+    <div class="row" style="gap:.8rem"><span class="back">${ic('l')} Cena degli auguri</span><div><h1 style="font-size:22px">Modalità cucina</h1></div></div>
+    <div class="seg"><button class="on">Programma</button><button>Ricette</button></div>
+  </div>
+  <div class="card summary" style="padding:.55rem var(--pad)"><span class="chip time">${ic('clock')} Servizio sab 19 alle 20:00</span><span class="big tab">tra ${dur((SERVE-NOW)/6e4)}</span><span style="flex:1"></span>${summaryChips()}</div>`;
+
+// ── telefono: «In corso / Poi» + mappa compatta (sola lettura) ──
+function phone(withSheet){
+  const items=[]; S.forEach(s=>s.starts.forEach((t,j)=>items.push({s,j,t,end:new Date(t.getTime()+s.mins[j]*6e4)})));
+  const live=items.filter(i=>i.t<=NOW && i.end>NOW && i.s.steps[i.j][2]!=='W').slice(0,1), next=items.filter(i=>i.t>NOW).sort((a,b)=>a.t-b.t).slice(0,2);
+  const OFF=13, MW=innerWidth-32-2-OFF*2, A=makeAxis(MW, 26);
+  const rows = byStart.map(s=>{ const st=status(s), lt=st.cls==='late';
+    return `<div class="mrow"><div class="mn"><span>${s.n}${s.manual?' <span style="color:var(--blu-700)">'+ic('pin')+'</span>':''}</span><small class="tab ${lt?'late':''}">${wd(s.start)} → ${hm(s.end)}</small></div>${track(s,A,OFF)}</div>`; }).join('');
+  const row=(i,lbl)=>`<div class="li" style="padding:.45rem .8rem;grid-template-columns:42px 1fr auto"><div class="t tab">${lbl||hm(i.t)}</div><div style="min-width:0"><div class="r">${i.s.n}</div><div class="tx">${i.s.steps[i.j][0]}</div></div><span class="kind ${i.s.steps[i.j][2]}">${i.s.steps[i.j][2]==='W'||i.s.mins[i.j]>=60?'fino '+hm(i.end):dur(i.s.mins[i.j])}</span></div>`;
+  const c=counts();
+  let sheet=''; if (withSheet) sheet=`<div class="scrim"></div><div class="sheet"><span class="grab"></span>${panel("Brodo di cappone",0,{sheet:true})}</div>`;
+  return `<div class="phone"><div class="pmain">
+    <div class="row" style="justify-content:space-between"><span class="back">${ic('l')} Cena degli auguri</span><span class="chip time">${ic('clock')} 20:00 · tra ${dur((SERVE-NOW)/6e4)}</span></div>
+    <div class="seg" style="display:flex"><button class="on" style="flex:1">Programma</button><button style="flex:1">Ricette</button></div>
+    <div class="card" style="overflow:hidden"><div class="lday" style="padding:.4rem .8rem"><span>Adesso</span></div>${live.map(i=>row(i,'ora')).join('')}<div class="lday" style="padding:.4rem .8rem"><span>Poi</span><span>tutti i passi ›</span></div>${next.map(i=>row(i)).join('')}</div>
+    <div class="card" style="overflow:hidden"><div class="lday" style="padding:.4rem .8rem"><span>Programma</span><span style="text-transform:none;letter-spacing:0">${c.ok+c.early} pronte · <b style="color:var(--rosa)">${c.lt} dopo</b></span></div>
+      <div class="map"><div class="maxis" style="margin:0">${`<div style="position:absolute;inset:0;left:${OFF}px">${axisHtml(A,{mini:true})}</div>`}</div>${rows}
+        <div class="vl now" style="left:${OFF+A.x(NOW)}px;top:22px"></div><div class="vl serve" style="left:${OFF+A.x(SERVE)}px;top:22px"></div></div></div>
+  </div><div class="tabbar">${['Ricette','Menù','Cerca','Preferiti','Andrea'].map((t,i)=>`<div class="${i===1?'on':''}"><i></i>${t}</div>`).join('')}</div>${sheet}</div>`;
+}
+
+// ── schermate ──
+const app=document.getElementById('app'), W=innerWidth, H=innerHeight;
+const scr=location.hash.slice(1)||'mini';
+if (scr.startsWith('telefono')) app.innerHTML=phone(scr==='telefono-passo');
+else {
+  const vert = W<H;
+  const init = scr==='mini-pannello' ? {sel:"Brodo di cappone", edit:0} : scr==='mini-verticale' ? {sel:"Vitello tonnato", edit:-1} : {sel:null, edit:-1};
+  const mainW = W-84-48;
+  app.innerHTML=`<div class="shell">${rail()}<main class="main">${header()}
+    <div class="prog ${vert?'vert':''}"><div class="tlwrap" style="flex:1;min-width:0;min-height:0;display:flex;transition:opacity .15s"></div><div class="side ${init.sel?'open':''}"><div class="inner">${init.sel?panel(init.sel,init.edit):''}</div></div></div>
+  </main></div>`;
+  const side=document.querySelector('.side'), inner=side.querySelector('.inner'), wrap=document.querySelector('.tlwrap');
+  let sel=init.sel, sc;
+  // etichette «appiccicose»: restano in vista scorrendo, senza uscire dalla corsia
+  const placeLabels=()=>{ const sl=sc.scrollLeft, vw=sc.clientWidth;
+    document.querySelectorAll('.lbl').forEach(l=>{ const x0=+l.dataset.x0, w=l.offsetWidth; let left=Math.max(x0, sl+8); left=Math.min(left, sl+vw-w-8); l.style.left=Math.max(8,left)+'px'; }); };
+  /* «Tutto» = sempre tutta la giornata nella larghezza che c'è: aprendo o chiudendo il pannello
+     la timeline si ridisegna alla nuova misura appena finito lo scorrimento (dissolvenza breve) */
+  const render=()=>{
+    const w = wrap.clientWidth - 2;
+    wrap.innerHTML = timeline(w,{sel});
+    sc = wrap.querySelector('.scroller');
+    if (sc.scrollWidth > sc.clientWidth+1){ wrap.innerHTML = timeline(sc.clientWidth,{sel}); sc = wrap.querySelector('.scroller'); } // barra verticale
+    sc.addEventListener('scroll', placeLabels); placeLabels();
+    wrap.querySelectorAll('.ln').forEach(e=>e.addEventListener('click',()=>select(e.dataset.n===sel?null:e.dataset.n)));
+  };
+  const select=n=>{
+    sel=n;
+    wrap.querySelectorAll('.ln').forEach(e=>e.classList.toggle('sel', e.dataset.n===n));
+    if (n){ inner.innerHTML=panel(n,-1); side.classList.add('open'); } else side.classList.remove('open');
+    wrap.style.opacity=.35;
+    setTimeout(()=>{ render(); wrap.style.opacity=1; },300);
+  };
+  inner.addEventListener('click',e=>{ if (e.target.closest('[data-close]')) select(null); });
+  render();
+  document.querySelectorAll('.editor').forEach(e=>{ const p=e.closest('.pbody'); if(p) p.scrollTop=e.offsetTop-p.offsetTop-150; });
+}
+</script>
+</body>
+</html>

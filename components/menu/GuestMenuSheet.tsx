@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { serveLine, type GuestSheet } from "@/lib/menu-guest-card";
 import { An10Logo } from "@/components/brand/An10Logo";
 import { Divider, ENVELOPE, EnvelopeStamp, THEME, TopOrnament, guestBackdrop, postmarkDate } from "./guest-themes";
-import { guestSerif, guestTypewriter } from "./guest-fonts";
+import { guestSans, guestSerif, guestTypewriter } from "./guest-fonts";
 
 /**
  * Menù «per gli ospiti» **sul web**: la pagina pubblica `/ospiti/[token]` (il link da mandare,
@@ -19,14 +19,15 @@ import { guestSerif, guestTypewriter } from "./guest-fonts";
  * il foglio piegato in tre esce dalla busta e si spiega, ~1,5 s, niente con «riduci movimento».
  * - Piatti **senza portata** in fondo, dopo un separatore, senza titolo.
  * - `cta` (es. «Vota i piatti» dopo il servizio) sotto la data e in fondo alla lettera.
- * - Caratteri da `guest-fonts.ts` (Courier Prime, EB Garamond), non quelli di sistema.
+ * - Caratteri da `guest-fonts.ts` (Courier Prime, EB Garamond, Inter per portate e timbro), non quelli
+ *   di sistema: gli stessi del PDF, così link, immagine e PDF hanno le stesse lettere su ogni dispositivo.
  *
  * Colori della carta (esadecimali di `THEME`/`ENVELOPE`), non i token dell'app.
  */
 
 export const GUEST_SHEET_W = 400;
 
-const SANS = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
+const SANS = `${guestSans.style.fontFamily}, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif`;
 const SERIF = `${guestSerif.style.fontFamily}, "Times New Roman", Times, serif`;
 const titleFont = (pdfFont: string) => (pdfFont.startsWith("Courier") ? `${guestTypewriter.style.fontFamily}, "Courier New", monospace` : SERIF);
 
@@ -277,7 +278,7 @@ export function GuestMenuImage({
           <span style={{ position: "absolute", left: 24, top: "50%", transform: "translateY(-50%)", color: t.title }}>
             <An10Logo variant="orizzontale" title="AN10" className="h-7 w-auto" />
           </span>
-          <EnvelopeStamp theme={sheet.theme} bg={e.body} date={postmarkDate(menu.date)} />
+          <EnvelopeStamp theme={sheet.theme} bg={e.body} date={postmarkDate(menu.date)} font={SANS} />
         </div>
       </div>
     </div>

@@ -20,6 +20,7 @@ export function CurrentStep({
   needs,
   footer,
   actions,
+  aside,
   size = "lg",
   as: As = "div",
   className,
@@ -34,6 +35,9 @@ export function CurrentStep({
   /** nota sotto il testo (es. «Prossimo passo alle 19:40») */
   footer?: ReactNode;
   actions?: ReactNode;
+  /** comandi in alto a destra, sulla riga del tipo (modalità cucina: Indietro e «Fatto»), così la
+   *  riga delle azioni resta tutta al timer, che si allarga quando parte */
+  aside?: ReactNode;
   size?: "lg" | "sm" | "xs";
   as?: "div" | "li";
   className?: string;
@@ -41,10 +45,14 @@ export function CurrentStep({
   const showKind = kind !== "PREP" || !!mins;
   return (
     <As className={clsx("min-w-0 rounded-card border-2 border-arancio bg-white p-[0.875em]", className)}>
-      {(showKind || tags) && (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          {showKind && <StepKindTag kind={kind} duration={mins ? formatMinutes(mins) : undefined} />}
-          {tags}
+      {(showKind || tags || aside) && (
+        // stretto (telefono) i comandi vanno sotto le etichette, a destra: il tipo non si tronca
+        <div className="mb-2 flex flex-wrap items-start gap-2">
+          <div className="flex min-w-[10rem] flex-1 flex-wrap items-center gap-1.5">
+            {showKind && <StepKindTag kind={kind} duration={mins ? formatMinutes(mins) : undefined} />}
+            {tags}
+          </div>
+          {aside && <div className="ml-auto flex shrink-0 items-center gap-1.5">{aside}</div>}
         </div>
       )}
       <div className="flex gap-2.5">
@@ -52,7 +60,7 @@ export function CurrentStep({
         <p
           className={clsx(
             "min-w-0 leading-snug whitespace-pre-line [overflow-wrap:anywhere]",
-            size === "lg" ? "text-(length:--fs-step)" : size === "sm" ? "text-[1.0625rem]" : "text-[0.9375rem]"
+            size === "lg" ? "text-(length:--fs-step)" : size === "sm" ? "text-[1rem]" : "text-[0.9375rem]"
           )}
         >
           {text}

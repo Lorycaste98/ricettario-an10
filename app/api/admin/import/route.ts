@@ -11,6 +11,7 @@
 import { requireAdmin } from "@/lib/session";
 import { ok, err } from "@/lib/api";
 import { db } from "@/lib/db";
+import { charsetError } from "@/lib/guest-charset";
 import { revalidateRecipes } from "@/lib/queries";
 
 // ---------------------------------------------------------------------------
@@ -127,6 +128,10 @@ export async function POST(request: Request) {
   }
 
   const raw = data as JsonData;
+
+  // prima di cancellare qualsiasi cosa: i nomi finiscono nel menù per gli ospiti (lib/guest-charset.ts)
+  const badChars = charsetError("I nomi delle ricette da importare", ...raw.recipes.map((r) => r.name));
+  if (badChars) return err(badChars, 400);
 
   try {
     // ── 1. Cancella tutti i dati (Admin escluso) ─────────────────────────

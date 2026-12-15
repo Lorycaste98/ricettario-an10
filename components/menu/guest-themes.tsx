@@ -550,7 +550,9 @@ export const guestBackdrop = (theme: GuestTheme) => `color-mix(in oklch, ${THEME
  * Timbro postale **con la data** (solo web: `<text>` non c'è fra le forme di react-pdf). Data dritta
  * e in maiuscolo dentro il cerchio, non lungo il bordo: a 400px il testo curvo sarebbe illeggibile.
  */
-function DatedPostmark({ x, y, r, color, date }: { x: number; y: number; r: number; color: string; date: [string, string] }) {
+const SYSTEM_SANS = 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif';
+
+function DatedPostmark({ x, y, r, color, date, font = SYSTEM_SANS }: { x: number; y: number; r: number; color: string; date: [string, string]; font?: string }) {
   return (
     <g opacity={0.72}>
       <circle cx={x} cy={y} r={r} fill="none" stroke={color} strokeWidth={1.1} />
@@ -563,7 +565,7 @@ function DatedPostmark({ x, y, r, color, date }: { x: number; y: number; r: numb
         y={y - 1}
         textAnchor="middle"
         fill={color}
-        style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif', fontWeight: 700, fontSize: r * 0.36, letterSpacing: "0.04em" }}
+        style={{ fontFamily: font, fontWeight: 700, fontSize: r * 0.36, letterSpacing: "0.04em" }}
       >
         {date[0]}
       </text>
@@ -572,7 +574,7 @@ function DatedPostmark({ x, y, r, color, date }: { x: number; y: number; r: numb
         y={y + r * 0.4}
         textAnchor="middle"
         fill={color}
-        style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif', fontWeight: 600, fontSize: r * 0.3, letterSpacing: "0.08em" }}
+        style={{ fontFamily: font, fontWeight: 600, fontSize: r * 0.3, letterSpacing: "0.08em" }}
       >
         {date[1]}
       </text>
@@ -585,7 +587,8 @@ function DatedPostmark({ x, y, r, color, date }: { x: number; y: number; r: numb
  * (immagine, 02/12/2026) il timbro porta la data in breve («26 DIC» / «2026») ed è presente in
  * tutti i temi (evento: solo il timbro, color oro scuro): la data piena resta sulla lettera, sulla busta compare solo come timbro.
  */
-export function EnvelopeStamp({ theme, bg, date }: { theme: GuestTheme; bg: string; date?: [string, string] | null }) {
+/** `font` = carattere delle scritte del timbro (dal foglio: Inter di `guest-fonts.ts`; questo modulo non carica next/font) */
+export function EnvelopeStamp({ theme, bg, date, font }: { theme: GuestTheme; bg: string; date?: [string, string] | null; font?: string }) {
   const ink = THEME[theme].ink;
   if (date) {
     const W = 156;
@@ -603,7 +606,7 @@ export function EnvelopeStamp({ theme, bg, date }: { theme: GuestTheme; bg: stri
             <Balloon x={44} y={46} r={10} color={PARTY[1]} tx={46} ty={94} />
           </G>
         )}
-        <DatedPostmark x={theme === "evento" ? 80 : 42} y={48} r={33} color={theme === "evento" ? "#86683a" : ink} date={date} />
+        <DatedPostmark x={theme === "evento" ? 80 : 42} y={48} r={33} color={theme === "evento" ? "#86683a" : ink} date={date} font={font} />
       </svg>
     );
   }

@@ -12,8 +12,9 @@
 import { type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { ok, err } from "@/lib/api";
+import { charsetError } from "@/lib/guest-charset";
 import { requireAdmin } from "@/lib/session";
-import { defaultGuestCard, normalizeGuestCard } from "@/lib/menu-guest-card";
+import { defaultGuestCard, guestCardTexts, normalizeGuestCard } from "@/lib/menu-guest-card";
 import { guestMenuData, storedGuestCard } from "@/lib/guest-menu";
 import { ensureShortCode } from "@/lib/short-code";
 
@@ -56,6 +57,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
   if (!menu) return err("Menu non trovato", 404);
   const card = normalizeGuestCard(body, new Set(menu.recipes.map((r) => r.id)), menu.theme);
   if (!card) return err("Foglio non valido");
+  const badChars = charsetError("Il foglio", ...guestCardTexts(card));
+  if (badChars) return err(badChars);
 
   // Prisma vuole un JSON "puro": la forma è già validata
   const data = JSON.parse(JSON.stringify(card));

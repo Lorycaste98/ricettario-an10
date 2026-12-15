@@ -93,6 +93,11 @@ const norm = (s: string) =>
     .toLowerCase();
 
 /** Ricetta del menù come la vede la finestra (in ordine di menù) */
+/** I testi scritti a mano del foglio (nomi delle portate e voci), per il controllo dei caratteri (`lib/guest-charset.ts`) */
+export function guestCardTexts(card: GuestCard): string[] {
+  return card.courses.flatMap((c) => [c.name, ...c.items.flatMap((i) => (i.type === "text" ? [i.text] : []))]);
+}
+
 export interface GuestRecipe {
   id: number;
   name: string;

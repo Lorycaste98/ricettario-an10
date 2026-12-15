@@ -12,8 +12,7 @@ import { Tag } from "@/components/ds/Tag";
 import { GroceryBagIcon } from "@/components/icons";
 import type { ShoppingListItem } from "@/lib/shopping-list";
 import type { MenuExtraItem } from "@/lib/types";
-import { useLocalStore } from "@/lib/local-store";
-import { EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked, shoppingCheckedKey } from "@/lib/shopping-list";
+import { useShoppingChecked } from "@/lib/shopping-checked";
 import { displayUnit } from "@/lib/units";
 
 const COLLAPSE_AT = 8;
@@ -42,12 +41,8 @@ export function MenuShoppingList({
   groceryCost: number | null;
 }) {
   const router = useRouter();
-  const [checked, setChecked] = useLocalStore<ReadonlySet<string>>(
-    shoppingCheckedKey(menuId),
-    EMPTY_SHOPPING_CHECKED,
-    parseShoppingChecked,
-    serializeShoppingChecked
-  );
+  // spunte a DB per l'admin (seguono l'account fra i dispositivi), copia nel dispositivo
+  const [checked, setChecked] = useShoppingChecked(menuId);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
 

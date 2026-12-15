@@ -20,7 +20,7 @@ import {
   type CookingRecipe,
   type CookingTimer,
 } from "@/lib/cooking-session";
-import { useRecipeProgress } from "@/lib/recipe-progress";
+import { resetRecipeProgress, useRecipeProgress } from "@/lib/recipe-progress";
 import { useAuth } from "@/components/AuthProvider";
 import { formatMinutes, toStepKind } from "@/lib/types";
 import { Modal, ConfirmModal } from "@/components/ui/Modal";
@@ -93,6 +93,7 @@ export function CookingDock() {
             <MenuGroup
               key={`menu-${g.menu.id}`}
               menu={g.menu}
+              recipes={g.recipes}
               hasTimers={session.timers.some((t) => t.status !== "done" && g.recipes.some((r) => r.recipeId === t.recipeId))}
               onNavigate={() => setOpen(false)}
             >
@@ -110,16 +111,25 @@ export function CookingDock() {
 /** Ricette di un menù (modalità cucina): testata col nome, link alla modalità cucina e «Togli il menù» */
 function MenuGroup({
   menu,
+  recipes,
   hasTimers,
   onNavigate,
   children,
 }: {
   menu: { id: number; name: string };
+  recipes: CookingRecipe[];
   hasTimers: boolean;
   onNavigate: () => void;
   children: React.ReactNode;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const { isAdmin } = useAuth();
+  // Togliere il menù = smettere di cucinare le sue ricette: anche i passi fatti si azzerano,
+  // altrimenti la modalità cucina le mostrerebbe ancora «in corso»
+  const removeAll = () => {
+    for (const r of recipes) resetRecipeProgress(r.recipeId, r.steps.length, isAdmin);
+    removeMenu(menu.id);
+  };
   return (
     <section aria-label={`Menù ${menu.name}`} className="flex flex-col gap-2 rounded-card bg-blu-100 p-2">
       <div className="flex items-start gap-2 px-1 pt-0.5">
@@ -130,7 +140,7 @@ function MenuGroup({
             Apri la modalità cucina
           </Link>
         </div>
-        <IconButton size="row" tone="danger" label="Togli il menù" onClick={() => (hasTimers ? setConfirm(true) : removeMenu(menu.id))}>
+        <IconButton size="row" tone="danger" label="Togli il menù" onClick={() => (hasTimers ? setConfirm(true) : removeAll())}>
           <X />
         </IconButton>
       </div>
@@ -140,10 +150,10 @@ function MenuGroup({
         onClose={() => setConfirm(false)}
         onConfirm={() => {
           setConfirm(false);
-          removeMenu(menu.id);
+          removeAll();
         }}
         title="Togliere il menù?"
-        message={`Le ricette di «${menu.name}» escono da «Sto cucinando» e i loro timer attivi vengono annullati.`}
+        message={`Le ricette di «${menu.name}» escono da «Sto cucinando»: i loro timer attivi vengono annullati e i passi fatti si azzerano.`}
         confirmLabel="Togli"
       />
     </section>
@@ -279,7 +289,13 @@ function CookingRecipeCard({
     next.delete(lastDone);
     setDone(next);
   };
-  const remove = () => (hasActiveTimers ? setConfirmRemove(true) : removeRecipe(recipeId));
+  // «Togli» = smettere di cucinarla: anche i passi fatti si azzerano (come «Finito e rimuovi»),
+  // altrimenti la modalità cucina del menù la mostrerebbe ancora «in corso»
+  const removeNow = () => {
+    setDone(new Set());
+    removeRecipe(recipeId);
+  };
+  const remove = () => (hasActiveTimers ? setConfirmRemove(true) : removeNow());
   // «Finito e rimuovi»: admin → registra la cottura (+1); visitatore → toglie e basta
   const finish = async () => {
     setFinishing(true);
@@ -414,10 +430,10 @@ function CookingRecipeCard({
         onClose={() => setConfirmRemove(false)}
         onConfirm={() => {
           setConfirmRemove(false);
-          removeRecipe(recipeId);
+          removeNow();
         }}
         title="Togliere la ricetta?"
-        message={`«${recipe.name}» ha dei timer attivi: togliendola dalla lista verranno annullati.`}
+        message={`«${recipe.name}» ha dei timer attivi: togliendola dalla lista verranno annullati e i passi fatti si azzerano.`}
         confirmLabel="Togli"
       />
     </article>

@@ -9,6 +9,8 @@ import type { ReactNode } from "react";
  * Senza `back` (pagine delle liste) la barra non c'è e le azioni stanno a destra del titolo.
  * Le azioni sono il posto della VisibilityToggle (4.8) e, su contenitore stretto, del menù «⋯»
  * (3.14) con tutto il resto: la riga deve restare corta. Al massimo un primario arancio.
+ * `aside` = un controllo della pagina sulla riga del titolo, a destra e centrato in verticale anche
+ * con la barra (es. «Programma | Cucina» della modalità cucina).
  */
 export function PageHeader({
   title,
@@ -16,6 +18,7 @@ export function PageHeader({
   thumb,
   back,
   actions,
+  aside,
   className,
 }: {
   title: ReactNode;
@@ -26,6 +29,8 @@ export function PageHeader({
   /** BackLink (9.4) */
   back?: ReactNode;
   actions?: ReactNode;
+  /** controllo a destra del titolo, centrato in verticale (anche con `back`) */
+  aside?: ReactNode;
   className?: string;
 }) {
   return (
@@ -45,6 +50,7 @@ export function PageHeader({
         </div>
         {/* senza «torna indietro» (pagine delle liste) le azioni stanno sulla riga del titolo, all'estremo opposto */}
         {!back && actions && <div className="flex shrink-0 items-center gap-2 self-center">{actions}</div>}
+        {aside && <div className="flex shrink-0 items-center self-center">{aside}</div>}
       </div>
     </header>
   );

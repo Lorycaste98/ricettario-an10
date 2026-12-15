@@ -17,6 +17,7 @@ import { CategoryCombobox } from "@/components/ui/CategoryCombobox";
 import { TagCombobox } from "@/components/ui/TagCombobox";
 import { ReorderList, ReorderRow } from "@/components/ui/ReorderList";
 import { Modal } from "@/components/ui/Modal";
+import { charsetError } from "@/lib/guest-charset";
 import { type Category, type Tag, type StepKind, formatMinutes } from "@/lib/types";
 import {
   allocationOf,
@@ -663,6 +664,9 @@ export function RecipeForm({ recipeId, categories, tags, initialData }: Props) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) { setError("Il nome è obbligatorio"); return; }
+    // il nome finisce nel menù per gli ospiti: stessi caratteri del PDF (lib/guest-charset.ts)
+    const badChars = charsetError("Il nome", name);
+    if (badChars) { setError(badChars); return; }
     if (overAllocated.length > 0) { setConfirmOver(true); return; }
     void submitRecipe();
   };

@@ -6,7 +6,8 @@ import { clsx } from "clsx";
 import { CalendarDays, ChevronRight, Link2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { useLocalStore } from "@/lib/local-store";
-import { EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked, shoppingCheckedKey } from "@/lib/shopping-list";
+import { useShoppingChecked } from "@/lib/shopping-checked";
+import { formatClock, formatDayLong, scheduleFor } from "@/lib/cook-timeline";
 import { resolveServeAt } from "@/lib/cook-schedule";
 import { GroceryBagIcon, PotIcon } from "@/components/icons";
 import { HiddenTag } from "@/components/ds/Tag";
@@ -21,8 +22,8 @@ import type { NextMenu } from "@/lib/queries";
  *   le quinte: a colpo d'occhio è roba riservata), con in fondo il menù successivo (`after`).
  * Conto alla rovescia in giallo (il giallo è il tempo): «si inizia tra» fino all'inizio più presto
  * fra le ricette (pianificato nella timeline o calcolato all'indietro dal servizio), poi «al servizio
- * tra». Avanzamento in verde (fatto): spesa e ricette cucinate si leggono dal browser, dove le
- * salvano lista spesa e modalità cucina (`ricettario:shopping-list:{id}`, `ricettario:cook-mode:{id}`).
+ * tra». Avanzamento in verde (fatto): la spesa dalle spunte a DB del menù (`useShoppingChecked`,
+ * le stesse della lista spesa), le ricette cucinate dal browser (`ricettario:cook-mode:{id}`).
  * Le azioni seguono il momento: prima del servizio Modalità cucina e Lista spesa, dal giorno del
  * servizio anche «Link voti» (`share`, finestra 13.5 col QR).
  */
@@ -49,8 +50,8 @@ function span(ms: number): { value: string; unit: string } {
   return { value: String(m), unit: m === 1 ? "minuto" : "minuti" };
 }
 
-const clock = (t: number) =>
-  new Date(t).toLocaleString("it-IT", { weekday: "long", day: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", " alle");
+/** «mercoledì 04/12 alle 15:30»: stessa forma dei giorni della modalità cucina (`formatDayLong`) */
+const clock = (t: number) => `${formatDayLong(new Date(t))} alle ${formatClock(new Date(t))}`;
 
 const parseCook = (raw: string): Record<string, { cooked?: boolean }> => {
   const v: unknown = JSON.parse(raw);
@@ -101,16 +102,19 @@ export function NextMenuCard({
 }) {
   const { isAdmin } = useAuth();
   const now = useNow();
-  const [checked] = useLocalStore(shoppingCheckedKey(menu.id), EMPTY_SHOPPING_CHECKED, parseShoppingChecked, serializeShoppingChecked);
+  const [checked] = useShoppingChecked(menu.id);
   const [cook] = useLocalStore(`ricettario:cook-mode:${menu.id}`, EMPTY_COOK, parseCook);
 
   const serve = resolveServeAt(menu.date, menu.servingTime);
   const serveAt = serve?.serveAt.getTime() ?? null;
-  const starts = menu.recipeLeads
-    .map((r) =>
-      r.cookStartAt ? new Date(r.cookStartAt).getTime() : serveAt != null && r.leadMins > 0 ? serveAt - r.leadMins * 60_000 : null
-    )
-    .filter((t): t is number => t != null);
+  // inizio di ogni ricetta con lo stesso calcolo della modalità cucina (ore fisse dei passi comprese)
+  const starts =
+    serve != null
+      ? menu.recipeLeads
+          .map((r) => scheduleFor(r, serve.serveAt))
+          .filter((s) => s.leadMins > 0)
+          .map((s) => s.start.getTime())
+      : [];
   const startAt = starts.length ? Math.min(...starts) : null;
 
   let countdown: { label: string; value: string; unit: string } | null = null;

@@ -1,5 +1,5 @@
 "use client";
-import { AlarmClock, BellRing, Pause, Play, Plus, X } from "lucide-react";
+import { AlarmClock, BellRing, Pause, Play, X } from "lucide-react";
 import {
   dismissTimer,
   extendTimer,
@@ -38,8 +38,9 @@ export function StepTimer({
   mins: number;
   ensureRecipe?: () => void;
   className?: string;
-  /** sm = pill compatta (pannello, righe) · lg = riquadro del passo corrente (tavola 8.7) */
-  size?: "sm" | "lg";
+  /** sm = pill compatta (pannello, righe) · lg = riquadro del passo corrente (tavola 8.7) ·
+   *  md = stesso riquadro alto come un bottone normale (card affiancate della modalità cucina) */
+  size?: "sm" | "md" | "lg";
 }) {
   const session = useCookingSession();
   const timer = session.hydrated ? findTimer(session, recipeId, stepIndex) : undefined;
@@ -67,7 +68,8 @@ export function StepTimer({
     startTimer(recipeId, stepIndex);
   };
 
-  if (size === "lg") return <LargeTimer recipeId={recipeId} stepIndex={stepIndex} mins={mins} timer={timer} now={now} onStart={start} stop={stop} className={className} />;
+  if (size !== "sm")
+    return <LargeTimer recipeId={recipeId} stepIndex={stepIndex} mins={mins} timer={timer} now={now} onStart={start} stop={stop} className={className} compact={size === "md"} />;
 
   if (!timer) {
     return (
@@ -104,7 +106,7 @@ export function StepTimer({
           <BellRing aria-hidden /> Tempo scaduto!
         </span>
         <button type="button" onClick={stop(() => extendTimer(recipeId, stepIndex, 5))} aria-label="Altri 5 minuti" className={`${pill} border border-blu-200 bg-white text-blu-800 hover:bg-blu-100`}>
-          <Plus aria-hidden /> 5 min
+          +5 min
         </button>
         <button type="button" onClick={stop(() => dismissTimer(recipeId, stepIndex))} className={`${pill} border border-blu-200 bg-white text-blu-800 hover:bg-blu-100`}>
           OK
@@ -131,8 +133,8 @@ export function StepTimer({
       >
         {paused ? <Play /> : <Pause />}
       </button>
-      <button type="button" aria-label="Aggiungi 1 minuto" onClick={stop(() => extendTimer(recipeId, stepIndex, 1))} className={iconBtn}>
-        <Plus />
+      <button type="button" aria-label="Aggiungi 1 minuto" onClick={stop(() => extendTimer(recipeId, stepIndex, 1))} className={`${iconBtn} tabular w-auto px-2 text-[0.75rem] font-bold whitespace-nowrap`}>
+        +1 min
       </button>
       <button type="button" aria-label="Annulla timer" onClick={stop(() => dismissTimer(recipeId, stepIndex))} className={`${iconBtn} text-rosa`}>
         <X />
@@ -151,7 +153,9 @@ function LargeTimer({
   onStart,
   stop,
   className,
+  compact = false,
 }: {
+  compact?: boolean;
   recipeId: number;
   stepIndex: number;
   mins: number;
@@ -162,7 +166,9 @@ function LargeTimer({
   className: string;
 }) {
   const box =
-    "tabular flex h-(--h-btn-lg) min-w-0 flex-1 items-center gap-2 rounded-ctl px-3 text-[clamp(1.125rem,calc(1.125rem+4*var(--f)),1.375rem)] font-bold";
+    `tabular flex min-w-0 flex-1 items-center gap-2 rounded-ctl px-3 font-bold ${
+      compact ? "h-(--h-btn) text-[1.0625rem]" : "h-(--h-btn-lg) text-[clamp(1.125rem,calc(1.125rem+4*var(--f)),1.375rem)]"
+    }`;
   const ctl =
     "flex size-(--h-btn) shrink-0 items-center justify-center rounded-ctl border border-blu-200 bg-white text-blu-800 hover:bg-blu-100 [&_svg]:size-5";
 
@@ -170,7 +176,7 @@ function LargeTimer({
     return (
       <button type="button" onClick={stop(onStart)} className={`${box} bg-giallo-100 text-giallo-ink hover:brightness-[.98] ${className}`}>
         <AlarmClock className="size-5 shrink-0" aria-hidden />
-        <span className="truncate text-[1rem] font-semibold">Avvia timer · {formatMinutes(mins)}</span>
+        <span className={`truncate font-semibold ${compact ? "text-[0.9375rem]" : "text-[1rem]"}`}>Avvia timer · {formatMinutes(mins)}</span>
       </button>
     );
   }
@@ -181,8 +187,8 @@ function LargeTimer({
         <span role="alert" className={`${box} bg-giallo-400 text-[oklch(30%_0.06_85)]`}>
           <BellRing className="size-5 shrink-0" aria-hidden /> <span className="truncate">Tempo scaduto!</span>
         </span>
-        <button type="button" aria-label="Altri 5 minuti" onClick={stop(() => extendTimer(recipeId, stepIndex, 5))} className={`${ctl} w-auto px-2.5 text-sm font-bold`}>
-          +5
+        <button type="button" aria-label="Altri 5 minuti" onClick={stop(() => extendTimer(recipeId, stepIndex, 5))} className={`${ctl} tabular w-auto px-2.5 text-sm font-bold whitespace-nowrap`}>
+          +5 min
         </button>
         <button type="button" onClick={stop(() => dismissTimer(recipeId, stepIndex))} className={`${ctl} w-auto px-3 text-sm font-bold`}>
           OK
@@ -207,8 +213,8 @@ function LargeTimer({
       >
         {paused ? <Play /> : <Pause />}
       </button>
-      <button type="button" aria-label="Aggiungi 1 minuto" onClick={stop(() => extendTimer(recipeId, stepIndex, 1))} className={ctl}>
-        <Plus />
+      <button type="button" aria-label="Aggiungi 1 minuto" onClick={stop(() => extendTimer(recipeId, stepIndex, 1))} className={`${ctl} tabular w-auto px-2.5 text-sm font-bold whitespace-nowrap`}>
+        +1 min
       </button>
       <button type="button" aria-label="Annulla timer" onClick={stop(() => dismissTimer(recipeId, stepIndex))} className={`${ctl} text-rosa`}>
         <X />
