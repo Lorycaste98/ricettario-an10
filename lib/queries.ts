@@ -263,10 +263,14 @@ async function queryMenuDetail(id: number, isAdmin: boolean) {
           order: true,
           // Porzioni override del menù (per scalare gli ingredienti nella lista spesa)
           servings: true,
+          // Orari decisi in modalità cucina: l'«inizia alle …» delle righe deve seguirli
+          cookStartAt: true,
+          stepPins: true,
+          stepMins: true,
           recipe: {
             select: {
               ...recipeSummarySelect,
-              steps: { select: { mins: true } },
+              steps: { select: { mins: true, kind: true }, orderBy: { order: "asc" } },
               // Ingredienti: servono solo per la lista della spesa (solo admin, vedi sotto)
               ...(isAdmin
                 ? { ingredients: { select: { name: true, qty: true, unit: true, optional: true }, orderBy: { order: "asc" as const } } }
@@ -291,7 +295,14 @@ async function queryMenuDetail(id: number, isAdmin: boolean) {
 
   const rated = await attachRecipeRatings(menu.recipes.map((mr) => mr.recipe));
   // `servings` = porzioni scelte per il menù (override); `recipe.servings` = default della ricetta
-  const recipes = menu.recipes.map((mr, i) => ({ order: mr.order, servings: mr.servings, recipe: rated[i] }));
+  const recipes = menu.recipes.map((mr, i) => ({
+    order: mr.order,
+    servings: mr.servings,
+    cookStartAt: mr.cookStartAt ? mr.cookStartAt.toISOString() : null,
+    stepPins: mr.stepPins ?? null,
+    stepMins: mr.stepMins ?? null,
+    recipe: rated[i],
+  }));
 
   // Lista della spesa: solo per l'admin (vedi select condizionale sopra).
   // Le quantità sono scalate se il menù imposta porzioni diverse dal default della ricetta.
@@ -388,7 +399,15 @@ export interface NextMenu {
   recipes: number;
   reviews: number;
   /** Inizio più presto fra le ricette (ISO): pianificato o calcolato all'indietro dal servizio. Calcolato nel browser se null */
-  recipeLeads: { leadMins: number; cookStartAt: string | null }[];
+  /** Dati per calcolare nel browser l'inizio di ogni ricetta (stesso calcolo della modalità cucina, `scheduleFor`) */
+  recipeLeads: {
+    prep: number | null;
+    cook: number | null;
+    cookStartAt: string | null;
+    stepPins: unknown;
+    stepMins: unknown;
+    steps: { mins: number | null; kind: string }[];
+  }[];
   /** Chiavi delle voci della lista spesa (solo admin), per contare le spunte salvate nel browser */
   shoppingKeys: string[] | null;
   /** Id delle ricette con passi (per «ricette pronte» della modalità cucina) */
@@ -422,6 +441,8 @@ export async function getNextMenu(isAdmin: boolean): Promise<NextMenu | null> {
         select: {
           servings: true,
           cookStartAt: true,
+          stepPins: true,
+          stepMins: true,
           recipe: {
             select: {
               id: true,
@@ -430,7 +451,7 @@ export async function getNextMenu(isAdmin: boolean): Promise<NextMenu | null> {
               prep: true,
               cook: true,
               servings: true,
-              steps: { select: { mins: true } },
+              steps: { select: { mins: true, kind: true }, orderBy: { order: "asc" } },
               ingredients: isAdmin
                 ? { select: { name: true, qty: true, unit: true, optional: true }, orderBy: { order: "asc" } }
                 : false,
@@ -462,13 +483,14 @@ export async function getNextMenu(isAdmin: boolean): Promise<NextMenu | null> {
     reviews: menu._count.recipeReviews,
     recipeLeads: menu.recipes
       .filter((mr) => !mr.recipe.quick)
-      .map((mr) => {
-        const steps = mr.recipe.steps.reduce((s, st) => s + (st.mins ?? 0), 0);
-        return {
-          leadMins: steps > 0 ? steps : (mr.recipe.prep ?? 0) + (mr.recipe.cook ?? 0),
-          cookStartAt: mr.cookStartAt ? mr.cookStartAt.toISOString() : null,
-        };
-      }),
+      .map((mr) => ({
+        prep: mr.recipe.prep,
+        cook: mr.recipe.cook,
+        cookStartAt: mr.cookStartAt ? mr.cookStartAt.toISOString() : null,
+        stepPins: mr.stepPins,
+        stepMins: mr.stepMins,
+        steps: mr.recipe.steps.map((st) => ({ mins: st.mins, kind: st.kind })),
+      })),
     shoppingKeys,
     recipeIds: menu.recipes.filter((mr) => !mr.recipe.quick).map((mr) => mr.recipe.id),
     reviewToken: isAdmin ? (menu.reviewToken ?? null) : null,

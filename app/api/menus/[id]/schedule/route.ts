@@ -1,16 +1,20 @@
 /**
- * PATCH /api/menus/[id]/schedule — imposta l'orario di inizio pianificato di una
- * ricetta del menù nella timeline della modalità cucina (admin).
+ * PATCH /api/menus/[id]/schedule — orari di una ricetta del menù nella modalità cucina (admin).
  *
- * Body: { recipeId: number, cookStartAt: string | null }
- *   cookStartAt ISO; null = torna al calcolo automatico (all'indietro dal servizio).
+ * Body: { recipeId: number, cookStartAt?: string | null, stepPins?: { n, at } | null, stepMins?: { n, mins } | null }
+ *   cookStartAt = ricetta spostata tutta intera (ISO); null = di nuovo pronta per il servizio.
+ *   stepPins    = ore fissate sui passi (forma in lib/cook-timeline.ts); null = nessuna.
+ *   stepMins    = durate dei passi cambiate per questo menù; null = quelle della ricetta.
+ *   Una chiave assente non viene toccata.
  */
 
 import { type NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ok, err } from "@/lib/api";
 import { revalidateMenus } from "@/lib/queries";
 import { requireAdmin } from "@/lib/session";
+import { normalizeStepMins, normalizeStepPins } from "@/lib/cook-timeline";
 
 export async function PATCH(
   request: NextRequest,
@@ -30,26 +34,40 @@ export async function PATCH(
     return err("Body JSON non valido");
   }
 
-  const { recipeId, cookStartAt } = body as { recipeId?: unknown; cookStartAt?: unknown };
-  if (typeof recipeId !== "number" || !Number.isInteger(recipeId)) {
+  const b = body as { recipeId?: unknown; cookStartAt?: unknown; stepPins?: unknown; stepMins?: unknown };
+  if (typeof b.recipeId !== "number" || !Number.isInteger(b.recipeId)) {
     return err("Il campo 'recipeId' deve essere un intero");
   }
-  let startDate: Date | null = null;
-  if (cookStartAt !== null && cookStartAt !== undefined) {
-    if (typeof cookStartAt !== "string") return err("'cookStartAt' deve essere una stringa ISO o null");
-    startDate = new Date(cookStartAt);
-    if (isNaN(startDate.getTime())) return err("'cookStartAt' non è una data valida");
+  const recipeId = b.recipeId;
+
+  const data: Prisma.MenuRecipeUpdateInput = {};
+  if ("cookStartAt" in b) {
+    let startDate: Date | null = null;
+    if (b.cookStartAt !== null) {
+      if (typeof b.cookStartAt !== "string") return err("'cookStartAt' deve essere una stringa ISO o null");
+      startDate = new Date(b.cookStartAt);
+      if (isNaN(startDate.getTime())) return err("'cookStartAt' non è una data valida");
+    }
+    data.cookStartAt = startDate;
   }
+  if ("stepPins" in b) {
+    const pins = b.stepPins === null ? null : normalizeStepPins(b.stepPins);
+    if (b.stepPins !== null && !pins) return err("'stepPins' non valido");
+    data.stepPins = pins ? { n: pins.n, at: pins.at } : Prisma.DbNull;
+  }
+  if ("stepMins" in b) {
+    const mins = b.stepMins === null ? null : normalizeStepMins(b.stepMins);
+    if (b.stepMins !== null && !mins) return err("'stepMins' non valido");
+    data.stepMins = mins ? { n: mins.n, mins: mins.mins } : Prisma.DbNull;
+  }
+  if (Object.keys(data).length === 0) return err("Niente da salvare");
 
   try {
-    await db.menuRecipe.update({
-      where: { menuId_recipeId: { menuId, recipeId } },
-      data: { cookStartAt: startDate },
-    });
+    await db.menuRecipe.update({ where: { menuId_recipeId: { menuId, recipeId } }, data });
   } catch {
     return err("Ricetta non presente nel menù", 404);
   }
 
   revalidateMenus();
-  return ok({ recipeId, cookStartAt: startDate ? startDate.toISOString() : null });
+  return ok({ recipeId, saved: true });
 }

@@ -1,7 +1,7 @@
 "use client";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/AuthProvider";
-import { useLocalStore } from "@/lib/local-store";
+import { clearLocalStore, useLocalStore } from "@/lib/local-store";
 
 // Avanzamento passi di una ricetta, persistito:
 //  - admin loggato  → DB per account via /api/recipes/[id]/progress (sync tra dispositivi)
@@ -16,7 +16,13 @@ import { useLocalStore } from "@/lib/local-store";
 interface StoredProgress {
   doneSteps: number[];
   stepsCount: number;
+  /** Ultimo salvataggio (ms), solo localStorage: dopo una settimana l'avanzamento scade.
+      Per l'admin la scadenza la applica il GET dell'API (`updatedAt`) */
+  savedAt?: number;
 }
+
+/** Un avanzamento fermo da più di una settimana è una cottura vecchia mai chiusa: si riparte */
+const PROGRESS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const EMPTY: StoredProgress = { doneSteps: [], stepsCount: 0 };
 const EMPTY_SET: ReadonlySet<number> = new Set();
@@ -26,7 +32,11 @@ function parseStored(raw: string): StoredProgress {
   try {
     const p = JSON.parse(raw) as Partial<StoredProgress>;
     if (!Array.isArray(p.doneSteps) || typeof p.stepsCount !== "number") return EMPTY;
-    return { doneSteps: p.doneSteps.filter((n) => Number.isInteger(n) && n >= 0), stepsCount: p.stepsCount };
+    return {
+      doneSteps: p.doneSteps.filter((n) => Number.isInteger(n) && n >= 0),
+      stepsCount: p.stepsCount,
+      savedAt: typeof p.savedAt === "number" ? p.savedAt : undefined,
+    };
   } catch {
     return EMPTY;
   }
@@ -35,6 +45,8 @@ function parseStored(raw: string): StoredProgress {
 /** Applica la guardia anti-stale e converte in Set di indici validi. */
 function toSet(stored: StoredProgress, stepsCount: number): Set<number> {
   if (stored.stepsCount !== stepsCount) return new Set();
+  // salvataggi vecchi senza data: valgono finché non si riscrivono
+  if (stored.savedAt !== undefined && Date.now() - stored.savedAt > PROGRESS_TTL_MS) return new Set();
   return new Set(stored.doneSteps.filter((i) => i < stepsCount));
 }
 
@@ -44,10 +56,30 @@ const serverDone = new Map<number, ReadonlySet<number>>();
 const pending = new Map<number, StoredProgress>();
 const saveTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const listeners = new Set<() => void>();
+/** Cresce a ogni modifica dello store: è lo snapshot di `useRecipesProgress` */
+let version = 0;
+/** Letture in corso per ricetta: pagina con le card e programma chiedono una volta sola */
+const inflight = new Map<number, Promise<void>>();
 
 function publishServer(recipeId: number, done: ReadonlySet<number>) {
   serverDone.set(recipeId, done);
+  version++;
   for (const l of listeners) l();
+}
+
+/** Legge dal server l'avanzamento salvato (admin). Con un salvataggio in sospeso vince la memoria */
+function loadServer(recipeId: number, stepsCount: number): Promise<void> {
+  const running = inflight.get(recipeId);
+  if (running) return running;
+  const p = fetch(`/api/recipes/${recipeId}/progress`)
+    .then((r) => (r.ok ? (r.json() as Promise<StoredProgress>) : EMPTY))
+    .then((stored) => {
+      if (!pending.has(recipeId)) publishServer(recipeId, toSet(stored, stepsCount));
+    })
+    .catch(() => {})
+    .finally(() => inflight.delete(recipeId));
+  inflight.set(recipeId, p);
+  return p;
 }
 
 function subscribeServer(cb: () => void) {
@@ -99,14 +131,7 @@ export function useRecipeProgress(
   // Se c'è un salvataggio in sospeso lo stato in memoria è più nuovo del server: non sovrascrivere.
   useEffect(() => {
     if (loading || !isAdmin) return;
-    let cancelled = false;
-    fetch(`/api/recipes/${recipeId}/progress`)
-      .then((r) => (r.ok ? (r.json() as Promise<StoredProgress>) : EMPTY))
-      .then((stored) => {
-        if (!cancelled && !pending.has(recipeId)) publishServer(recipeId, toSet(stored, stepsCount));
-      })
-      .catch(() => {});
-    return () => { cancelled = true; };
+    void loadServer(recipeId, stepsCount);
   }, [loading, isAdmin, recipeId, stepsCount]);
 
   // Flush del salvataggio in sospeso quando si lascia la pagina
@@ -130,7 +155,7 @@ export function useRecipeProgress(
         clearTimeout(saveTimers.get(recipeId));
         saveTimers.set(recipeId, setTimeout(() => flush(recipeId), SAVE_DEBOUNCE_MS));
       } else {
-        writeLocal(stored);
+        writeLocal({ ...stored, savedAt: Date.now() });
       }
     },
     [isAdmin, recipeId, stepsCount, writeLocal]
@@ -138,4 +163,51 @@ export function useRecipeProgress(
 
   const done = isAdmin ? adminDone : toSet(localStored, stepsCount);
   return [done, setDone];
+}
+
+/**
+ * Avanzamento di **più ricette insieme** (modalità cucina: conteggi, «prossimo», barre del
+ * programma), in sola lettura. Solo admin — la modalità cucina è riservata — dallo stesso store
+ * di `useRecipeProgress`: un «Fatto» su una card si vede subito sulla barra. Per un visitatore
+ * restituisce una mappa vuota.
+ */
+export function useRecipesProgress(recipes: { id: number; stepsCount: number }[]): Map<number, ReadonlySet<number>> {
+  const { isAdmin, loading } = useAuth();
+  const v = useSyncExternalStore(subscribeServer, () => version, () => -1);
+  const key = recipes.map((r) => `${r.id}:${r.stepsCount}`).join(",");
+
+  useEffect(() => {
+    if (loading || !isAdmin) return;
+    for (const part of key.split(",")) {
+      const [id, n] = part.split(":").map(Number);
+      if (Number.isFinite(id) && Number.isFinite(n)) void loadServer(id, n);
+    }
+  }, [loading, isAdmin, key]);
+
+  return useMemo(() => {
+    const out = new Map<number, ReadonlySet<number>>();
+    if (!isAdmin || v < 0) return out;
+    for (const part of key.split(",")) {
+      const [id] = part.split(":").map(Number);
+      const done = serverDone.get(id);
+      if (done) out.set(id, done);
+    }
+    return out;
+  }, [isAdmin, v, key]);
+}
+
+/**
+ * Azzera i passi fatti di una ricetta fuori da un componente (pannello «Sto cucinando»: «Togli»
+ * e «Togli il menù»). Togliere una ricetta vuol dire smettere di cucinarla: senza, la modalità
+ * cucina la mostrava ancora «in corso» perché aveva dei passi fatti.
+ */
+export function resetRecipeProgress(recipeId: number, stepsCount: number, isAdmin: boolean) {
+  if (!isAdmin) {
+    clearLocalStore(`ricettario:recipe-progress:${recipeId}`);
+    return;
+  }
+  publishServer(recipeId, new Set());
+  pending.set(recipeId, { doneSteps: [], stepsCount });
+  clearTimeout(saveTimers.get(recipeId));
+  saveTimers.set(recipeId, setTimeout(() => flush(recipeId), SAVE_DEBOUNCE_MS));
 }

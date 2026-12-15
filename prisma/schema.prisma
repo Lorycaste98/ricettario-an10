@@ -263,6 +263,21 @@ model Menu {
   extraItems    MenuExtraItem[]
   /** Menù da mandare agli ospiti (PDF «Per gli ospiti»): portate, voci a mano, formato */
   guestCard     MenuGuestCard?
+  /** Spunte «comprato» della lista spesa (solo admin), salvate a DB invece che nel dispositivo */
+  shoppingCheck MenuShoppingCheck?
+}
+
+/**
+ * Spunte «comprato» della lista spesa di un menù (15/12/2026; prima solo nel localStorage del
+ * dispositivo). Una riga per menù, condivisa fra gli account admin: la spesa del menù è una sola.
+ * `keys` = chiavi delle righe (`ShoppingListItem.key`, `extra:<id>` per gli aggiunti a mano).
+ * Vedi `lib/shopping-checked.ts`.
+ */
+model MenuShoppingCheck {
+  menuId    Int      @id
+  keys      String[] @default([])
+  updatedAt DateTime @updatedAt
+  menu      Menu     @relation(fields: [menuId], references: [id], onDelete: Cascade)
 }
 
 /**
@@ -312,6 +327,12 @@ model MenuRecipe {
   servings  Int?
   /** Inizio pianificato della ricetta nella modalità cucina (timeline); nullo = calcolo automatico dal servizio */
   cookStartAt DateTime?
+  /** Ore fissate sui singoli passi nella modalità cucina: `{ n: numero di passi, at: { "<indice>": ISO } }`
+      (per indice, `n` = guardia se la procedura cambia). Calcolo in `lib/cook-timeline.ts` */
+  stepPins  Json?
+  /** Durate dei passi cambiate per questo menù (modalità cucina): `{ n: numero di passi, mins: { "<indice>": minuti } }`.
+      La ricetta salvata non cambia. Calcolo in `lib/cook-timeline.ts` */
+  stepMins  Json?
   menu      Menu   @relation(fields: [menuId], references: [id], onDelete: Cascade)
   recipe    Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
 

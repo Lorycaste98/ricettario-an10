@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
-import { PageHeader } from "@/components/ds/PageHeader";
 import { PotIcon } from "@/components/icons";
 import { BackLink } from "@/components/ui/BackLink";
 import { CookPlanner } from "@/components/menu/CookPlanner";
@@ -37,6 +36,10 @@ export default async function MenuCookModePage({ params }: Params) {
           order: true,
           // Inizio pianificato nella timeline (drag della barra ricetta)
           cookStartAt: true,
+          // Ore fissate sui singoli passi (lib/cook-timeline.ts)
+          stepPins: true,
+          // Durate dei passi cambiate per questo menù
+          stepMins: true,
           // Porzioni del menù (override): scalano le quantità mostrate sugli step
           servings: true,
           recipe: {
@@ -98,12 +101,15 @@ export default async function MenuCookModePage({ params }: Params) {
         })),
       })),
       cookStartAt: mr.cookStartAt ? mr.cookStartAt.toISOString() : null,
+      stepPins: mr.stepPins ?? null,
+      stepMins: mr.stepMins ?? null,
     };
   });
 
   const serveLabel = menu.date
     ? [
-        new Date(menu.date).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "long" }),
+        // «sab 26/12»: stessa forma dei giorni negli orari (`formatDayShort`), qui sul server in UTC
+        `${new Date(menu.date).toLocaleDateString("it-IT", { weekday: "short", timeZone: "UTC" })} ${new Date(menu.date).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", timeZone: "UTC" })}`,
         menu.servingTime ? `servizio alle ${menu.servingTime}` : null,
       ]
         .filter(Boolean)
@@ -111,25 +117,22 @@ export default async function MenuCookModePage({ params }: Params) {
     : null;
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageHeader
-        back={<BackLink href={`/menu/${menu.id}`} label={menu.name} />}
-        thumb={
+    // La testata la disegna CookPlanner: a destra del titolo c'è la scelta «Programma | Cucina»
+    <CookPlanner
+      menuId={menu.id}
+      menuName={menu.name}
+      date={menu.date ? menu.date.toISOString() : null}
+      servingTime={menu.servingTime}
+      recipes={recipes}
+      header={{
+        back: <BackLink href={`/menu/${menu.id}`} label={menu.name} />,
+        thumb: (
           <div className="flex size-full items-center justify-center bg-arancio-50 text-arancio-scuro [&>svg]:size-3/5">
             <PotIcon />
           </div>
-        }
-        title="Modalità cucina"
-        meta={[menu.name, serveLabel].filter(Boolean).join(" · ")}
-      />
-
-      <CookPlanner
-        menuId={menu.id}
-        menuName={menu.name}
-        date={menu.date ? menu.date.toISOString() : null}
-        servingTime={menu.servingTime}
-        recipes={recipes}
-      />
-    </div>
+        ),
+        meta: [menu.name, serveLabel].filter(Boolean).join(" · "),
+      }}
+    />
   );
 }

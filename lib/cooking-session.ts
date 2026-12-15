@@ -281,10 +281,13 @@ export function useNow(active: boolean, intervalMs = 1000): number {
     },
     [active, intervalMs]
   );
-  // Arrotondato all'intervallo: snapshot stabile fra due tick (useSyncExternalStore lo esige)
+  // Arrotondato all'intervallo: snapshot stabile fra due tick (useSyncExternalStore lo esige).
+  // Per **eccesso**, non per difetto: con l'arrotondamento per difetto `now` stava fino a 1 s nel
+  // passato e un timer da 3 minuti appena avviato mostrava 3:01. Così il conto alla rovescia
+  // (`formatCountdown` arrotonda per eccesso) parte da 3:00 o 2:59, mai sopra la durata.
   return useSyncExternalStore(
     subscribeNow,
-    () => Math.floor(Date.now() / intervalMs) * intervalMs,
+    () => Math.ceil(Date.now() / intervalMs) * intervalMs,
     () => 0
   );
 }

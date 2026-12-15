@@ -43,6 +43,10 @@ export const metadata: Metadata = {
   },
   // iOS trasforma in link telefonici i numeri lunghi (quantità, orari): no
   formatDetection: { telephone: false },
+  // Niente traduzione automatica del browser (15/12/2026): Chrome/Edge su Windows traducevano i
+  // testi della pagina ma non i valori dei campi, e nel form la ricetta «Roastbeef» compariva col
+  // titolo «Arrosto di manzo». Il sito è solo in italiano: insieme a `translate="no"` su <html>
+  other: { google: "notranslate" },
 };
 
 export const viewport: Viewport = {
@@ -57,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const cardConfig = await getCardConfig();
   return (
     // suppressHydrationWarning: lo script qui sotto può aggiungere `data-compact` prima di React
-    <html lang="it" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="it" translate="no" className="h-full antialiased" suppressHydrationWarning>
       <head>
         {/* vista compatta dei dettagli già al primo disegno, niente scatto (lib/preferences.ts) */}
         <script dangerouslySetInnerHTML={{ __html: COMPACT_BOOT_SCRIPT }} />

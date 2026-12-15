@@ -13,6 +13,9 @@ import { ok, err } from "@/lib/api";
 import { getSession } from "@/lib/session";
 
 const MAX_STEPS = 500;
+/** Avanzamento lasciato a metà più di una settimana fa: si riparte da zero (15/12/2026: il pane
+    risultava «già tutto fatto» per una cottura vecchia mai chiusa) */
+const PROGRESS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function GET(
   _req: NextRequest,
@@ -26,10 +29,15 @@ export async function GET(
 
   const progress = await db.recipeProgress.findUnique({
     where: { adminId_recipeId: { adminId: session.adminId, recipeId } },
-    select: { doneSteps: true, stepsCount: true },
+    select: { doneSteps: true, stepsCount: true, updatedAt: true },
   });
 
-  return ok(progress ?? { doneSteps: [], stepsCount: 0 });
+  if (progress && Date.now() - progress.updatedAt.getTime() > PROGRESS_TTL_MS) {
+    await db.recipeProgress.deleteMany({ where: { adminId: session.adminId, recipeId } });
+    return ok({ doneSteps: [], stepsCount: 0 });
+  }
+
+  return ok(progress ? { doneSteps: progress.doneSteps, stepsCount: progress.stepsCount } : { doneSteps: [], stepsCount: 0 });
 }
 
 export async function PUT(

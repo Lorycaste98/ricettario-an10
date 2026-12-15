@@ -96,7 +96,10 @@ export function PersonalRatingCard({
         <form onSubmit={save} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <span className="text-[0.8125rem] font-semibold text-grigio">Voto</span>
-            <RatingInput value={rating} onChange={setRating} label="Il mio voto, da 1 a 10" />
+            {/* barra (come la pagina voti degli ospiti): riempie la colonna senza minimi. I dieci
+                bottoni separati volevano almeno ~20rem e nella colonna di destra del dettaglio
+                (16–20rem meno il padding della scheda) uscivano dalla card */}
+            <RatingInput variant="bar" value={rating} onChange={setRating} label="Il mio voto, da 1 a 10" />
           </div>
           <Field label="Nota (facoltativa)">
             {(p) => (

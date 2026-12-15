@@ -7,13 +7,12 @@ import { getMenuDetail } from "@/lib/queries";
 import { getSession } from "@/lib/session";
 import { reviewShare } from "@/lib/review-share";
 import { formatMinutes, formatServings } from "@/lib/types";
-import { resolveServeAt, computeStart, startLabel } from "@/lib/cook-schedule";
 import type { Metadata } from "next";
-import { AlarmClock, ChevronRight, Clock, Users } from "lucide-react";
+import { ChevronRight, Clock, Users } from "lucide-react";
 import { BackLink } from "@/components/ui/BackLink";
 import { ViewerImage } from "@/components/ui/ViewerImage";
 import { PageHeader } from "@/components/ds/PageHeader";
-import { GuestRatingTag, QuickRecipeTag, Tag } from "@/components/ds/Tag";
+import { GuestRatingTag, QuickRecipeTag } from "@/components/ds/Tag";
 import { NoPhoto } from "@/components/recipe/NoPhoto";
 import { CategoryLabel } from "@/components/recipe/CardCategory";
 import { PotIcon } from "@/components/icons";
@@ -24,6 +23,7 @@ import { MenuNotesCard } from "@/components/menu/MenuNotesCard";
 import { MenuNoteQuickLink } from "@/components/menu/MenuNoteQuickLink";
 import { ShareReviewLink } from "@/components/menu/ShareReviewLink";
 import { MenuReceivedReviews } from "@/components/menu/MenuReceivedReviews";
+import { RecipeStartTag } from "@/components/menu/RecipeStartTag";
 import { MenuAdminBar } from "./MenuAdminBar";
 
 type Params = { params: Promise<{ id: string }> };
@@ -73,9 +73,6 @@ export default async function MenuDetailPage({ params }: Params) {
       })
     : null;
 
-  // Istante di servizio (data + ora opzionale): base per il countdown "quando iniziare"
-  const serve = resolveServeAt(menu.date, menu.servingTime);
-
   // Link + QR di recensione (solo admin): generati server-side, mai inviati ai visitatori
   const share = session ? await reviewShare(menu.reviewToken) : null;
   const reviewUrl = share?.url ?? null;
@@ -84,6 +81,9 @@ export default async function MenuDetailPage({ params }: Params) {
   const recipes = menu.recipes as {
     order: number;
     servings: number | null;
+    cookStartAt: string | null;
+    stepPins: unknown;
+    stepMins: unknown;
     recipe: ReturnType<typeof flattenRecipe>;
   }[];
   const pdf = {
@@ -200,12 +200,9 @@ export default async function MenuDetailPage({ params }: Params) {
               )}
             </div>
             <ol className="flex flex-col overflow-hidden rounded-card border border-blu-150 bg-white">
-              {recipes.map(({ order, servings, recipe }) => {
+              {recipes.map(({ order, servings, cookStartAt, stepPins, stepMins, recipe }) => {
                 const totalTime = (recipe.prep ?? 0) + (recipe.cook ?? 0);
                 const effectiveServings = servings ?? recipe.servings;
-                const startInfo = serve
-                  ? computeStart(recipe, serve.serveAt)
-                  : null;
                 const content = (
                   <>
                     <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-blu-120 text-[0.8125rem] font-bold text-blu-800">
@@ -265,11 +262,14 @@ export default async function MenuDetailPage({ params }: Params) {
                             <GuestRatingTag value={recipe.avgRating} />
                           </span>
                         )}
-                        {startInfo && serve && (
-                          <Tag tone="wait" icon={<AlarmClock />}>
-                            {startLabel(startInfo, serve.hasTime)}
-                          </Tag>
-                        )}
+                        <RecipeStartTag
+                          recipe={recipe}
+                          cookStartAt={cookStartAt}
+                          stepPins={stepPins}
+                          stepMins={stepMins}
+                          date={menu.date}
+                          servingTime={menu.servingTime}
+                        />
                       </span>
                     </span>
                     {!recipe.quick && (

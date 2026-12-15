@@ -6,6 +6,7 @@
  */
 
 import { type NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { recipeSummarySelect, ok, err, normalizePeople, normalizeMoney, normalizeMenuRecipes } from "@/lib/api";
 import { charsetError } from "@/lib/guest-charset";
@@ -117,13 +118,15 @@ export async function PUT(request: NextRequest, { params }: Params) {
 
   const recipeRows = normalizeMenuRecipes(b.recipes, b.recipeIds);
 
-  // Replace recipes: preserva i cookStartAt pianificati (timeline modalità cucina)
-  // per le ricette che restano nel menù, altrimenti il delete-recreate li azzererebbe
+  // Replace recipes: preserva gli orari pianificati (cookStartAt, ore fisse e durate dei passi della
+  // modalità cucina) per le ricette che restano nel menù, altrimenti il delete-recreate li azzererebbe
   const prev = await db.menuRecipe.findMany({
     where: { menuId },
-    select: { recipeId: true, cookStartAt: true },
+    select: { recipeId: true, cookStartAt: true, stepPins: true, stepMins: true },
   });
   const prevStarts = new Map(prev.map((mr) => [mr.recipeId, mr.cookStartAt]));
+  const prevPins = new Map(prev.map((mr) => [mr.recipeId, mr.stepPins]));
+  const prevMins = new Map(prev.map((mr) => [mr.recipeId, mr.stepMins]));
   await db.menuRecipe.deleteMany({ where: { menuId } });
 
   const menu = await db.menu.update({
@@ -142,6 +145,8 @@ export async function PUT(request: NextRequest, { params }: Params) {
           order: idx,
           servings: r.servings,
           cookStartAt: prevStarts.get(r.recipeId) ?? null,
+          stepPins: prevPins.get(r.recipeId) ?? Prisma.DbNull,
+          stepMins: prevMins.get(r.recipeId) ?? Prisma.DbNull,
         })),
       },
     },

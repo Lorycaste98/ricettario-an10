@@ -398,6 +398,7 @@ export function RecipeProcedure({ recipeId, recipeName, recipePhoto, recipeCateg
   const restart = () => {
     setDone(new Set());
     setPendingIdx(null);
+    setDismissed(false);
   };
 
   const allDone = steps.length > 0 && steps.every((_, i) => done.has(i));
@@ -413,6 +414,13 @@ export function RecipeProcedure({ recipeId, recipeName, recipePhoto, recipeCateg
       setDone(new Set());
       router.refresh(); // aggiorna il contatore "volte cucinata" (RecipeActions è un server component)
     }
+  };
+
+  // «Togli»: smette di cucinarla senza registrare la cottura; i passi si azzerano (come nel
+  // pannello «Sto cucinando»), altrimenti la modalità cucina del menù la mostrerebbe «in corso»
+  const stopCooking = () => {
+    removeRecipe(recipeId);
+    setDone(new Set());
   };
 
   const dismiss = () => {
@@ -530,7 +538,7 @@ export function RecipeProcedure({ recipeId, recipeName, recipePhoto, recipeCateg
                 Stai cucinando questa ricetta
               </p>
               <div className="grid grid-cols-2 gap-2 @min-[30rem]/cook:flex">
-                <Button size="sm" variant="secondary" icon={<X />} onClick={() => removeRecipe(recipeId)} title="Toglie la ricetta dalla lista senza registrare la cottura" className="w-full @min-[30rem]/cook:w-auto">
+                <Button size="sm" variant="secondary" icon={<X />} onClick={stopCooking} title="Toglie la ricetta dalla lista senza registrare la cottura e azzera i passi" className="w-full @min-[30rem]/cook:w-auto">
                   Togli
                 </Button>
                 <Button size="sm" variant="tonal" icon={<Check />} onClick={finishAndRemove} loading={finishing} title={isAdmin ? "Registra una cottura e toglie la ricetta dalla lista" : "Toglie la ricetta dalla lista"} className="w-full @min-[30rem]/cook:w-auto">
@@ -662,6 +670,19 @@ export function RecipeProcedure({ recipeId, recipeName, recipePhoto, recipeCateg
           </Button>
           <Button icon={<PotIcon />} onClick={markCooked} loading={cookLoading}>
             Sì, segna
+          </Button>
+        </div>
+      )}
+      {/* Completata ma senza cottura («No, grazie»): i passi restano tutti fatti, quindi un modo
+          evidente per azzerarli e ricominciare (prima c'era solo il «Ricomincia» piccolo in alto) */}
+      {allDone && dismissed && !cookConfirmed && (
+        <div className="flex flex-wrap items-center gap-3 rounded-card border border-blu-150 bg-blu-50 px-4 py-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-blu-950">Tutti i passi sono segnati come fatti</p>
+            <p className="text-[0.875rem] text-grigio">Per cucinarla di nuovo, azzera i passi.</p>
+          </div>
+          <Button variant="secondary" icon={<RotateCcw />} onClick={restart}>
+            Ricomincia
           </Button>
         </div>
       )}
