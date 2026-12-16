@@ -169,6 +169,7 @@ model Admin {
   recipeRatings  RecipeRating[]
   recipeFavorites RecipeFavorite[]
   preference      AdminPreference?
+  cookingSession  AdminCookingSession?
 }
 
 /** Voto personale dell'admin su una ricetta (uno per account): 1-10 + nota opzionale.
@@ -367,4 +368,17 @@ model SiteSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+/**
+ * «Sto cucinando» dell'admin, una riga per account (lib/cooking-session.ts): ricette in corso con lo
+ * snapshot dei passi, timer (orario di fine assoluto) e dosi ricalcolate. `data` = { recipes, timers }
+ * come nel localStorage; PUT sostituisce tutto. I visitatori restano sul dispositivo.
+ */
+model AdminCookingSession {
+  adminId   Int      @id
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
 }

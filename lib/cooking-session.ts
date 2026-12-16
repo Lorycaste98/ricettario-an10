@@ -6,8 +6,12 @@ import { useLocalStore } from "@/lib/local-store";
 
 /**
  * «Sto cucinando»: ricette in corso (anche fuori da un menù) + timer dei passi
- * di Attesa/Cottura. Tutto sul **dispositivo** (localStorage), per admin e
- * visitatori, sincronizzato fra schede via evento `storage`.
+ * di Attesa/Cottura. Sempre nel localStorage del dispositivo (sincronizzato fra schede via evento
+ * `storage`); per l'**admin** anche sull'account (`AdminCookingSession`, GET/PUT
+ * /api/cooking-session, `useCookingSessionSync`): all'ingresso e quando si torna sulla scheda vince
+ * quello dell'account (se l'account non ha ancora una riga ci si carica quello del dispositivo), ogni
+ * modifica fa PUT dello stato completo dopo 600 ms. Così la ricetta iniziata sull'iPad compare anche
+ * sul telefono. I visitatori restano solo sul dispositivo.
  *
  * Store module-level con `useSyncExternalStore` (stesso pattern di
  * `lib/favorites.ts`): badge della navigazione, fila/mini-barra «Sto cucinando», pannello e pagina
@@ -108,7 +112,15 @@ function isObj(v: unknown): v is Record<string, unknown> {
 function parseState(raw: string | null): CookingState {
   if (!raw) return { recipes: [], timers: [] };
   try {
-    const p: unknown = JSON.parse(raw);
+    return parseStateValue(JSON.parse(raw));
+  } catch {
+    return { recipes: [], timers: [] };
+  }
+}
+
+/** Stato salvato (localStorage o account) già decodificato → stato valido; il resto si scarta. */
+function parseStateValue(p: unknown): CookingState {
+  try {
     if (!isObj(p)) return { recipes: [], timers: [] };
     const recipes = (Array.isArray(p.recipes) ? p.recipes : [])
       .filter(isObj)
@@ -191,13 +203,107 @@ function publish(state: CookingState) {
   for (const l of listeners) l();
 }
 
-function commit(state: CookingState) {
+function writeLocal(state: CookingState) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ recipes: state.recipes, timers: state.timers }));
   } catch {
     // storage pieno/negato: lo stato in memoria resta comunque aggiornato
   }
+}
+
+function commit(state: CookingState) {
+  writeLocal(state);
   publish(state);
+  if (syncOn) scheduleSave();
+}
+
+// ── Account (solo admin) ────────────────────────────────────────────────────
+
+const SAVE_DEBOUNCE_MS = 600;
+/** Admin loggato e prima risposta del server arrivata: da qui le modifiche vanno anche sull'account */
+let syncOn = false;
+/** Modifiche non ancora mandate: finché ci sono, una lettura dal server non le sovrascrive */
+let dirty = false;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let lastPull = 0;
+
+function scheduleSave() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => flushSave(), SAVE_DEBOUNCE_MS);
+}
+
+function flushSave(keepalive = false) {
+  clearTimeout(saveTimer);
+  if (!dirty || !syncOn) return;
+  dirty = false;
+  const s = current();
+  void fetch("/api/cooking-session", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ data: { recipes: s.recipes, timers: s.timers } }),
+    keepalive,
+  })
+    .then((r) => {
+      if (!r.ok) dirty = true; // si riprova alla prossima modifica o uscita
+    })
+    .catch(() => {
+      dirty = true;
+    });
+}
+
+/**
+ * Legge lo stato dell'account. Con una riga salvata vince quella (i timer scaduti nel frattempo
+ * diventano «finiti» senza suonare, come a pagina chiusa); senza, al primo ingresso (`seed`) ci si
+ * carica quello del dispositivo. Ritorna false se l'API non risponde (si resta sul dispositivo).
+ */
+async function pullFromAccount(seed: boolean): Promise<boolean> {
+  lastPull = Date.now();
+  let res: { data: unknown; saved: boolean };
+  try {
+    const r = await fetch("/api/cooking-session", { cache: "no-store" });
+    if (!r.ok) return false;
+    res = (await r.json()) as { data: unknown; saved: boolean };
+  } catch {
+    return false;
+  }
+  syncOn = true;
+  if (dirty) return true; // modificato nel frattempo: lo stato in memoria è più nuovo e partirà lui
+  if (!res.saved) {
+    if (seed && current().recipes.length > 0) scheduleSave();
+    return true;
+  }
+  const { state, fired } = settleExpired(parseStateValue(res.data), Date.now());
+  writeLocal(state);
+  publish(state);
+  if (fired.length) scheduleSave();
+  return true;
+}
+
+/**
+ * Allinea «Sto cucinando» con l'account dell'admin (montato una volta, in `CookingDock`): legge
+ * all'ingresso e ogni volta che si torna sulla scheda o sull'app, manda le modifiche in sospeso
+ * quando la si lascia. Visitatore (o sessione non ancora nota): solo dispositivo.
+ */
+export function useCookingSessionSync(isAdmin: boolean, loading: boolean) {
+  useEffect(() => {
+    if (loading || !isAdmin) return;
+    ensureLoaded();
+    void pullFromAccount(true);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushSave(true);
+      else if (Date.now() - lastPull > 3000) void pullFromAccount(false);
+    };
+    const onHide = () => flushSave(true);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onHide);
+      flushSave(true);
+      syncOn = false;
+    };
+  }, [isAdmin, loading]);
 }
 
 function ensureLoaded() {

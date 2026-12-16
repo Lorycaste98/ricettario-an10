@@ -19,6 +19,7 @@ import {
   wakeLockSupported,
   type CookingRecipe,
   type CookingTimer,
+  useCookingSessionSync,
 } from "@/lib/cooking-session";
 import { resetRecipeProgress, useRecipeProgress } from "@/lib/recipe-progress";
 import { useAuth } from "@/components/AuthProvider";
@@ -64,6 +65,9 @@ function useNotificationPermission(): [NotificationPermission | "unsupported" | 
 
 export function CookingDock() {
   useCookingScheduler();
+  // admin: «Sto cucinando» segue l'account (una volta sola, qui: il pannello è montato nel layout)
+  const auth = useAuth();
+  useCookingSessionSync(auth.isAdmin, auth.loading);
   const session = useCookingSession();
   const [open, setOpen] = useState(false);
   // Apertura da fuori (es. bottone pentola sulle card delle liste)
