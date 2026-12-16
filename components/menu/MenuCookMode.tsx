@@ -709,21 +709,24 @@ function RecipeCookCard({
             {allSteps ? "Meno" : "Tutti i passi"}
           </Button>
         )}
-        <span className="flex-1" />
-        {inSession ? (
-          <Button size="sm" variant="ghost" icon={<X />} onClick={removeCooking}>
-            Togli
-          </Button>
-        ) : (
-          <IconButton size="row" label="Ricomincia" onClick={restart}>
-            <RotateCcw />
-          </IconButton>
-        )}
-        {step && (
-          <Button size="sm" variant="secondary" icon={<PotIcon />} onClick={() => void markCooked()} loading={log.loading}>
-            Segna cucinata
-          </Button>
-        )}
+        {/* Togli (o Ricomincia) e Segna cucinata stanno insieme: se non c'è posto vanno a capo
+            entrambi, affiancati a destra */}
+        <span className="ml-auto flex items-center gap-2">
+          {inSession ? (
+            <Button size="sm" variant="ghost" icon={<X />} onClick={removeCooking}>
+              Togli
+            </Button>
+          ) : (
+            <IconButton size="row" label="Ricomincia" onClick={restart}>
+              <RotateCcw />
+            </IconButton>
+          )}
+          {step && (
+            <Button size="sm" variant="secondary" icon={<PotIcon />} onClick={() => void markCooked()} loading={log.loading}>
+              Segna cucinata
+            </Button>
+          )}
+        </span>
       </div>
       {editor}
       <ConfirmModal

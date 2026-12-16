@@ -204,6 +204,8 @@ In `app/globals.css` c'è una guardia anti-zoom iOS (`@media (hover:none) and (p
 
 Per un campo più piccolo su touch **non aggiungere una classe**: metti `data-compact-fields` sul contenitore (+ `[--field-font-size:…]`), che attiva la via d'uscita `[data-compact-fields] :is(input,select,textarea) { font-size: var(--field-font-size, inherit) }`. Usalo solo dove la densità conta più dello zoom (form admin), **non** sui form pubblici: su iOS il focus su un campo < 16px zooma la pagina.
 
+Sempre in `globals.css`, per **iOS** (`@supports (-webkit-touch-callout: none)`): i campi `type="date"`/`"time"` perdono l'aspetto nativo e prendono `min-width: 0`. Su iPhone hanno una larghezza minima propria e con `w-full` uscivano dalle finestre (editor del passo, «Orari della ricetta»); la vista telefono del browser non lo mostra, si vede solo sul telefono vero.
+
 ## Note critiche
 
 - **Regione delle funzioni: `dub1` (Dublino)**, in `vercel.json` dal 02/12/2026: il database Supabase è in `eu-west-1` (Irlanda). Prima le funzioni giravano a Washington (`iad1`) e ogni lettura attraversava l'Atlantico (misurato: è lì il tempo, non nel database). Non toglierla

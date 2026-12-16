@@ -192,6 +192,22 @@ body {
   }
 }
 
+/* iOS Safari (solo il telefono vero: la vista telefono del browser non lo fa vedere): i campi data e
+   ora hanno una larghezza minima propria e con `w-full` escono dal contenitore (finestra «Orari» e
+   editor del passo della modalità cucina). Senza l'aspetto nativo seguono la larghezza data e il
+   testo segue `text-align` del campo. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+  }
+  input:is([type="date"], [type="time"])::-webkit-date-and-time-value {
+    text-align: inherit;
+  }
+}
+
 /* 6.14 · voto 10/10 (VoteDot): un riflesso che attraversa il pallino una volta sola */
 .vote-ten::after {
   content: "";
