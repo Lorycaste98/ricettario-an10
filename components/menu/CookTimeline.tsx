@@ -13,6 +13,7 @@ import {
 } from "@/lib/cook-timeline";
 import { STEP_KIND_LABEL, formatMinutes, type StepKind } from "@/lib/types";
 import { Segmented } from "@/components/ds/Controls";
+import { useLocalStore } from "@/lib/local-store";
 import { Button } from "@/components/ds/Button";
 import { QuickRecipeTag } from "@/components/ds/Tag";
 import { RecipePlanPanel } from "@/components/menu/RecipePlanPanel";
@@ -49,7 +50,10 @@ export interface LaneProgress {
  *   l'anello arancio, «3/4» o «✓ fatta» accanto al nome. Le card stanno nella vista Cucina.
  * - Toccando una ricetta si apre il suo pannello (`RecipePlanPanel`): passi, ore fisse, editor.
  *   Contenitore largo → a destra (entra scorrendo, la timeline si ridisegna stretta); medio → sotto.
- * - **Telefono** (contenitore < 600px): niente timeline né pannello, un'**agenda da leggere**
+ * - **Telefono** (contenitore < 600px): solo da leggere, scelta **«Lista | Timeline»** (del dispositivo,
+ *   `ricettario:cook-phone-view`, di partenza Lista). Timeline = la stessa `Board` compatta (corsie
+ *   più basse, periodo a tutta larghezza, niente legenda, «Sposta orari» né pannello: il tocco porta
+ *   alla card in Cucina). Lista = **agenda**
  *   (`PhoneAgenda`): «Adesso / Prossimi passi» e le ricette in ordine di inizio raggruppate per giorno; il tocco
  *   porta alla card in Cucina, dove restano le modifiche al volo (orari della ricetta, ora fissa e
  *   durata del passo). La pianificazione vera (timeline, trascinamento, pannello) è da iPad o PC.
@@ -63,10 +67,17 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const FOLD_MIN_GAP = 3 * HOUR;
 const LANE_H = 46;
+/** Corsia della timeline compatta del telefono: nome sopra, barra più bassa */
+const LANE_H_COMPACT = 38;
 const PANEL_W = 360;
 const PANEL_GAP = 16;
-/** Sotto questa larghezza di contenitore: mappa compatta (telefono) */
+/** Sotto questa larghezza di contenitore: telefono (lista o timeline compatta da leggere) */
 const PHONE_BELOW = 600;
+
+/** Telefono: «Lista» (agenda) o «Timeline» compatta, scelta del dispositivo */
+type PhoneView = "lista" | "timeline";
+const PHONE_VIEW_KEY = "ricettario:cook-phone-view";
+const parsePhoneView = (raw: string): PhoneView => (JSON.parse(raw) === "timeline" ? "timeline" : "lista");
 /** Da questa larghezza il pannello sta a destra, sotto sta sotto la timeline */
 const SIDE_FROM = 900;
 
@@ -412,6 +423,7 @@ export function CookTimeline({
   const [chosenPeriod, setChosenPeriod] = useState<PeriodId | null>(null);
   const [editing, setEditing] = useState(false);
   const [boxW, setBoxW] = useState(0);
+  const [phoneView, setPhoneView] = useLocalStore<PhoneView>(PHONE_VIEW_KEY, "lista", parsePhoneView);
 
   // larghezza del contenitore (decide disposizione e scala): ResizeObserver con ref a callback
   const roRef = useRef<ResizeObserver | null>(null);
@@ -499,7 +511,51 @@ export function CookTimeline({
   return (
     <section ref={measure} className="flex min-w-0 flex-col gap-3">
       {boxW === 0 ? null : phone ? (
-        <PhoneAgenda planned={planned} now={now} progress={progress} onOpen={onOpenCard} />
+        // 13.16 · telefono: da leggere, «Lista» (agenda) o «Timeline» compatta; si cambia da iPad o PC
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-(length:--fs-sec) font-bold">Programma</h2>
+            <Segmented<PhoneView>
+              label="Programma come lista o timeline"
+              value={phoneView}
+              onChange={setPhoneView}
+              options={[
+                { value: "lista", label: "Lista" },
+                { value: "timeline", label: "Timeline" },
+              ]}
+            />
+          </div>
+          {phoneView === "lista" ? (
+            <PhoneAgenda planned={planned} now={now} progress={progress} onOpen={onOpenCard} />
+          ) : (
+            <div className="min-w-0 overflow-hidden rounded-card border border-blu-150 bg-white">
+              <div className="border-b border-blu-150 px-2.5 py-2">
+                <Segmented<PeriodId>
+                  label="Periodo da mostrare"
+                  value={period}
+                  onChange={setChosenPeriod}
+                  className="w-full [&>*]:flex-1 [&>*]:px-1"
+                  options={[...PERIODS.map((p) => ({ value: p.id, label: p.label })), { value: "all" as PeriodId, label: "Tutto" }]}
+                />
+              </div>
+              <Board
+                planned={planned}
+                axis={axis}
+                viewW={tlWidth}
+                viewFrom={win.from}
+                period={period}
+                serveAt={serveAt}
+                now={now}
+                selectedId={null}
+                editing={false}
+                compact
+                progress={progress}
+                onSelect={(id) => onOpenCard?.(id)}
+                onShift={onShift}
+              />
+            </div>
+          )}
+        </>
       ) : (
         <div className={clsx("flex min-w-0", !side && "flex-col")}>
           <div className="min-w-0 flex-1 overflow-hidden rounded-card border border-blu-150 bg-white">
@@ -635,6 +691,7 @@ function Board({
   progress,
   onSelect,
   onShift,
+  compact = false,
 }: {
   planned: Planned[];
   axis: Axis;
@@ -649,7 +706,10 @@ function Board({
   progress?: Map<number, LaneProgress>;
   onSelect: (id: number) => void;
   onShift: (recipeId: number, deltaMins: number) => void;
+  /** Telefono: corsie più basse (il tocco porta alla card in Cucina, niente pannello) */
+  compact?: boolean;
 }) {
+  const laneH = compact ? LANE_H_COMPACT : LANE_H;
   const scroller = useRef<HTMLDivElement | null>(null);
   const [scrollX, setScrollX] = useState(0);
   // istante sul bordo sinistro: cambiando larghezza o pieghe resta in vista lo stesso momento
@@ -753,7 +813,7 @@ function Board({
           </div>
           {!editing && <BusyStrip planned={planned} axis={axis} scrollX={scrollX} viewW={viewW} />}
           {/* corsie */}
-          <div className="relative" style={{ height: planned.length * LANE_H }}>
+          <div className="relative" style={{ height: planned.length * laneH }}>
             {axis.pieces
               .filter((p) => p.fold)
               .map((p) => (
@@ -766,7 +826,8 @@ function Board({
                 axis={axis}
                 view={{ left: scrollX, right: scrollX + viewW }}
                 serveAt={serveAt}
-                top={i * LANE_H}
+                top={i * laneH}
+                compact={compact}
                 selected={p.recipe.id === selectedId}
                 editing={editing}
                 progress={progress?.get(p.recipe.id)}
@@ -805,6 +866,7 @@ function Lane({
   onSelect,
   onShift,
   onReveal,
+  compact = false,
 }: {
   item: Planned;
   axis: Axis;
@@ -818,6 +880,7 @@ function Lane({
   onSelect: (id: number) => void;
   onShift: (recipeId: number, deltaMins: number) => void;
   onReveal: (x0: number, x1: number) => void;
+  compact?: boolean;
 }) {
   const { recipe, schedule } = item;
   const [drag, setDrag] = useState<{ startX: number; mins: number; moved: boolean } | null>(null);
@@ -834,12 +897,15 @@ function Lane({
   const bx0 = x0 + dx;
   const bx1 = x1 + dx;
   const off = bx1 < view.left + 24 ? "left" : bx0 > view.right - 24 ? "right" : null;
-  const labelStyle =
-    off === "left"
-      ? { left: view.left + 8 }
-      : off === "right" || bx0 > view.right - 240
-        ? { right: axis.width - Math.min(off ? view.right : bx1, view.right) + 8 }
-        : { left: Math.max(view.left + 8, bx0) };
+  // il nome resta sempre dentro la parte visibile: allineato a destra solo se la barra parte
+  // nell'ultimo tratto della vista (240px, meno sul telefono), larghezza massima fino al bordo
+  const viewW = view.right - view.left;
+  const alignRight = off === "right" || (!off && bx0 > view.right - Math.min(240, viewW * 0.45));
+  const labelLeft = off === "left" ? view.left + 8 : Math.max(view.left + 8, bx0);
+  const labelEnd = Math.min(off ? view.right : bx1, view.right) - 8;
+  const labelStyle = alignRight
+    ? { right: axis.width - labelEnd, maxWidth: Math.max(80, labelEnd - view.left - 8) }
+    : { left: labelLeft, maxWidth: Math.max(80, view.right - labelLeft - 8) };
   const span = formatSpan(liveStart, liveEnd, serveAt);
 
   return (
@@ -865,11 +931,11 @@ function Lane({
         "absolute inset-x-0 cursor-pointer border-b border-blu-100 outline-none focus-visible:ring-[3px] focus-visible:ring-blu-600/35 focus-visible:ring-inset",
         selected ? "bg-blu-100" : "bg-white hover:bg-blu-50"
       )}
-      style={{ top, height: LANE_H }}
+      style={{ top, height: compact ? LANE_H_COMPACT : LANE_H }}
     >
       <span
         className="absolute top-1 z-[4] flex items-baseline gap-1.5 rounded bg-inherit px-1 text-[0.8125rem] leading-tight font-bold"
-        style={{ ...labelStyle, maxWidth: view.right - view.left - 16 }}
+        style={labelStyle}
       >
         <span className="truncate">{recipe.name}</span>
         {off ? (
@@ -900,7 +966,7 @@ function Lane({
       </span>
       <div
         data-bar-drag={editing || undefined}
-        className={clsx("absolute inset-x-0 top-6 h-[18px]", editing && "cursor-grab touch-none active:cursor-grabbing")}
+        className={clsx("absolute inset-x-0", compact ? "top-[1.3rem] h-[13px]" : "top-6 h-[18px]", editing && "cursor-grab touch-none active:cursor-grabbing")}
         style={{ transform: dx ? `translateX(${dx}px)` : undefined }}
         onPointerDown={
           editing
@@ -930,7 +996,7 @@ function Lane({
         }
         onPointerCancel={() => setDrag(null)}
       >
-        <Track schedule={schedule} axis={axis} height={18} progress={progress} />
+        <Track schedule={schedule} axis={axis} height={compact ? 13 : 18} progress={progress} />
       </div>
     </div>
   );

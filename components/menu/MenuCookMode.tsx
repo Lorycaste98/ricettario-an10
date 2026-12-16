@@ -745,28 +745,25 @@ function RecipeCookCard({
 }
 
 /**
- * «adesso · fino alle 15:18» sul passo corrente: tocco = editor del passo (ora fissa e durata),
- * per cambiarla al volo quando il passo va più lungo. Pieno `blu-800` se l'ora è fissa.
+ * Orario del passo corrente: «adesso → 21:33» se è iniziato, altrimenti solo l'inizio («21:30» o
+ * «ven 18/12 · 21:30»: la fine si legge nell'editor; con inizio e fine sul telefono andava a capo).
+ * Tocco = editor del passo (ora fissa e durata). Pieno `blu-800` se l'ora è fissa. Mai a capo.
  */
 function StepWhen({ seg, refDate, now, onClick }: { seg: TimelineSegment; refDate: Date; now: number | null; onClick?: () => void }) {
-  // «adesso → 21:33» o «ven 18 dic · 21:30 → 21:33»: il giorno della fine solo se cambia
   const started = now != null && seg.startsAt.getTime() <= now;
-  const text =
-    seg.mins > 0
-      ? started
-        ? `adesso → ${formatSpan(seg.startsAt, seg.endsAt, refDate).split(" → ")[1]}`
-        : formatSpan(seg.startsAt, seg.endsAt, refDate)
-      : started
-      ? "adesso"
-      : `alle ${formatWhen(seg.startsAt, refDate)}`;
-  if (!onClick) return <span className="tabular text-(length:--fs-meta) font-semibold text-grigio">{text}</span>;
+  const text = started
+    ? seg.mins > 0
+      ? `adesso → ${formatSpan(seg.startsAt, seg.endsAt, refDate).split(" → ")[1]}`
+      : "adesso"
+    : formatWhen(seg.startsAt, refDate);
+  if (!onClick) return <span className="tabular text-(length:--fs-meta) font-semibold whitespace-nowrap text-grigio">{text}</span>;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label="Ora e durata di questo passo"
       className={clsx(
-        "hit-44 tabular inline-flex min-h-[1.75rem] items-center gap-1 rounded-full border px-2.5 text-(length:--fs-meta) font-semibold transition-colors",
+        "hit-44 tabular inline-flex min-h-[1.75rem] shrink-0 items-center gap-1 rounded-full border px-2.5 text-(length:--fs-meta) font-semibold whitespace-nowrap transition-colors",
         seg.pinned ? "border-blu-800 bg-blu-800 text-white hover:bg-blu-950" : "border-blu-200 bg-white text-blu-950 hover:bg-blu-100"
       )}
     >
